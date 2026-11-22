@@ -87,6 +87,7 @@ GROUPS = {
     'pipeline':  os.path.join(EXEC, 'pipeline.py'),
     'cards':     os.path.join(EXEC, 'cards.py'),
     'note-regen': os.path.join(EXEC, 'note_regen.py'),
+    'sentence-edit': os.path.join(EXEC, 'sentence_edit.py'),
     'activate':  os.path.join(EXEC, 'activate.py'),
     'mine':      os.path.join(EXEC, 'mine.py'),
     'proper':    os.path.join(EXEC, 'proper.py'),
@@ -107,6 +108,7 @@ GROUPS = {
     'unranked':  os.path.join(WSP.TOOLS, 'unranked.py'),
     'local-llm-models': os.path.join(WSP.TOOLS, 'local_llm_models.py'),
     'r':         os.path.join(AN, 'ankir.py'),
+    'study':     os.path.join(AN, 'study_profile.py'),
 }
 
 # 词汇分析：**只暴露这 4 个入口**，其余 ~20 个脚本仍可直接调用（不从这里走）

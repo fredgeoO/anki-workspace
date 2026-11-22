@@ -6,6 +6,10 @@ import {
   buildCardFixArgv,
   buildCoverArgs,
   buildSeasonNewArgs,
+  buildSentenceApplyArgv,
+  buildSentenceJishoArgv,
+  buildSentenceShowArgv,
+  buildSentenceSpec,
   buildTodayNewArgs,
   cardLookupCards,
   crumbsFor,
@@ -561,4 +565,53 @@ test('currentWordFromCli reads the flat JSON that anki_api.py actually prints', 
   for (const junk of [null, undefined]) {
     assert.deepEqual(currentWordFromCli(junk), { found: false, word: '', deckName: '', template: '' })
   }
+})
+
+test('sentence edit argv builders target sentence_edit.py and keep flags on the right step', () => {
+  assert.deepEqual(buildSentenceShowArgv(1621392136371), [
+    'code/execution/sentence_edit.py', 'show', '--note-id', '1621392136371', '--json',
+  ])
+  assert.deepEqual(buildSentenceJishoArgv(42), [
+    'code/execution/sentence_edit.py', 'jisho', '--note-id', '42', '--json',
+  ])
+  const narrowed = buildSentenceJishoArgv(42, { maxLen: 20, refresh: true })
+  assert.equal(narrowed.includes('--max-len'), true)
+  assert.equal(narrowed[narrowed.indexOf('--max-len') + 1], '20')
+  assert.equal(narrowed.includes('--refresh-jisho'), true)
+
+  const dry = buildSentenceApplyArgv(42, 'temp/x.json', false)
+  assert.equal(dry.includes('--commit'), false)
+  assert.equal(dry.includes('--translate-missing'), false)
+  // --note-id 是 apply 的必填参数：2026-11-22 面板保存恒失败的根因就是漏了它
+  //（argparse 直接退出码 2，面板只看到「失败 · noteId」）。
+  assert.deepEqual(dry.slice(0, 4), [
+    'code/execution/sentence_edit.py', 'apply', '--note-id', '42',
+  ])
+  assert.equal(dry[dry.indexOf('--spec') + 1], 'temp/x.json')
+  const commit = buildSentenceApplyArgv(42, 'temp/x.json', true, { translateMissing: true })
+  assert.equal(commit.includes('--commit'), true)
+  assert.equal(commit.includes('--translate-missing'), true)
+  assert.equal(commit[commit.indexOf('--note-id') + 1], '42')
+  assert.equal(commit[commit.indexOf('--spec') + 1], 'temp/x.json')
+})
+
+test('buildSentenceSpec keeps order, trims fields, drops empty rows and caps at two', () => {
+  const ok = buildSentenceSpec(7, [
+    { jp: ' 一句。 ', cn: ' 一。 ', ruby: '<ruby>一<rt>いち</rt></ruby>', audio: 'a.mp3' },
+    { jp: '二句。', cn: '二。' },
+  ])
+  assert.deepEqual(ok.spec, {
+    note_id: 7,
+    sentences: [
+      { jp: '一句。', cn: '一。', ruby: '<ruby>一<rt>いち</rt></ruby>', audio: 'a.mp3' },
+      { jp: '二句。', cn: '二。' },
+    ],
+  })
+
+  // jp 为空的行直接丢掉；ruby/audio 空串不写进 spec（Python 侧按文本继承）。
+  const trimmed = buildSentenceSpec(7, [{ jp: '  ', cn: 'x' }, { jp: '一句。', cn: '', ruby: ' ', audio: '' }])
+  assert.deepEqual(trimmed.spec.sentences, [{ jp: '一句。', cn: '' }])
+
+  assert.match(buildSentenceSpec(7, []).error, /至少/)
+  assert.match(buildSentenceSpec(7, [{ jp: '一句。', cn: '一。' }, { jp: '二句。', cn: '二。' }, { jp: '三句。', cn: '三。' }]).error, /最多 2 句/)
 })

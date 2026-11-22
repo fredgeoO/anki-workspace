@@ -188,7 +188,7 @@ def main():
         check('没有 pick 时什么都不做',
               CX.pin_sentence_source({}, None) == [])
 
-        print('== 6. --jisho-pick：手动选择优先，越界/不合格仍明确报错 ==')
+        print('== 6. --jisho-pick：手动选择强制生效，只有越界才报错 ==')
         # (a) 命中合格候选 → 返回该条
         CX.jisho_fetch = with_candidates([
             cand('彼は、彼女が幸せだと思いこんでいた。'),
@@ -197,7 +197,8 @@ def main():
         pick, why = CX.pick_jisho(card(), Args(jisho_pick=2))
         check('pick=2 返回第 2 条候选',
               pick and pick['jp'] == '彼は自分が病人だと思い込んでいる。', (pick, why))
-        check('pick 命中合格候选时 reason 为空', why == '', why)
+        check('pick 命中时 reason 为空', why == '', why)
+        check('pick 结果带 manual 标记', pick and pick.get('manual') is True, pick)
 
         # (b) 越界（N > 候选数）→ (None, 含「超出范围」的 why)，不退回自动挑选
         CX.jisho_fetch = with_candidates([
@@ -208,15 +209,18 @@ def main():
         check('pick=5 越界 → None', pick is None, pick)
         check('越界的 why 里写了「超出范围」', '超出范围' in why, why)
 
-        # (c) 指向的候选不过闸门 → (None, 含「不合格」的 why)，且**不会**退回自动挑选
-        # （第 1 条 ruby_ok=False；若退回自动挑选会选中合格的第 2 条 —— 这里必须 None）
-        CX.jisho_fetch = with_candidates([
-            cand('彼は自分が病人だと思い込んでいる。', ok=False),
-            cand('彼は自分が病人だと思い込んでいる。'),
-        ])
-        pick, why = CX.pick_jisho(card(), Args(jisho_pick=1))
-        check('pick=1 指向不合格候选 → None（不退回自动挑选）', pick is None, pick)
-        check('不合格的 why 里写了「不合格」', '不合格' in why, why)
+        # (c) 手动选择绕过自动筛选：振假名不合格 / 不含目标词 / 太长 / 与第一句太像
+        # 都照用（用户点名的句子是强制的），只有越界才报错。
+        for name, bad in (
+            ('振假名不合格', cand('彼は自分が病人だと思い込んでいる。', ok=False)),
+            ('不含目标词', cand('私は犬が好きだ。')),
+            ('长度超上限', cand('あ' * 60)),
+        ):
+            CX.jisho_fetch = with_candidates([bad])
+            pick, why = CX.pick_jisho(card(), Args(jisho_pick=1))
+            check('pick 绕过自动筛选（%s）→ 照用' % name,
+                  pick is not None and pick['jp'] == bad['jp'], (pick, why))
+            check('pick 绕过自动筛选（%s）→ reason 为空' % name, why == '', why)
 
         # (d) 手动选择优先：自动挑选会因 too-similar 放弃的句子，用户明确点了就采用
         same = cand('彼はだまされたと思い込んでいるようです。')
@@ -257,6 +261,44 @@ def main():
         finally:
             CX.gen_paths = old_paths
             CX.read_json = old_read
+
+        print('== 6b2. gate_gen：手动点名的句子绕过闸门 1/2（自动仍照拦） ==')
+        mcard = {'id': 1, 'word': 'うつす', 'reading': 'うつす',
+                 'n_sent': 1, 'need_ruby1': False, 'need_ruby2': False,
+                 'unmerged': False, 'section_missing': [],
+                 'sentences': [{'jp': '風邪を人に移すと治るって本当？', 'cn': '把感冒传给别人就会好？',
+                                'ruby': ''}]}
+        msent = 'これはとても大切な話だ。'
+        mruby = ('これはとても<ruby>大切<rt>たいせつ</rt></ruby>な'
+                 '<ruby>話<rt>はなし</rt></ruby>だ。')
+        mentry = {'new_sentence': msent, 'new_sentence_ruby': mruby,
+                  'sentence1_ruby': '', 'sentence2_ruby': '',
+                  'cn2': '这是很重要的话。', 'grammar2': '提示助词は',
+                  'conjugation2': '无', 'context2': '日常叙述',
+                  'contrast': '①讲感冒，②讲重要的话', 'cn1': '',
+                  'core1': '', 'grammar1': '', 'conjugation1': '', 'context1': '',
+                  'new_word_gloss': [{'w': 'うつす'}]}
+        p_auto, _w = CX.gate_gen(mcard, mentry)
+        check('自动挑选仍会拦不含目标词的句子（闸门1）',
+              any('闸门1' in x for x in p_auto), p_auto)
+        p_manual, _w = CX.gate_gen(mcard, mentry, manual_sentence=True)
+        check('手动点名后同一句不再被闸门 1/2 拦',
+              not any(('闸门1' in x or '闸门2' in x) for x in p_manual), p_manual)
+
+        print('== 6b3. gen_one：该卡没有第 N 条 → 抛 JishoPickMissing（跳过，不换句子） ==')
+        skip_card = {'id': 1, 'word': 'うつす', 'reading': 'うつす', 'pos': '動詞',
+                     'meaning': '移す', 'n_sent': 1, 'need_ruby1': False, 'need_ruby2': False,
+                     'unmerged': False, 'scopes': ['missing-sentence'], 'need_new': True,
+                     'sections': [],
+                     'sentences': [{'jp': '彼は計画を実行に移す。', 'cn': '他把计划付诸行动。',
+                                    'ruby': ''}]}
+        CX.jisho_fetch = with_candidates([cand('彼は計画を実行に移す。')])
+        raised = False
+        try:
+            CX.gen_one(skip_card, '', {}, Args(jisho_pick=5), None)
+        except CX.JishoPickMissing as exc:
+            raised = '超出范围' in str(exc)
+        check('越界 → JishoPickMissing（gen 会跳过这张卡，不算失败）', raised, raised)
 
         print('== 6c. sentence_html_problems：句内 <br> 不算第三句 ==')
         card_html = {'n_sent': 1, 'need_ruby2': False,

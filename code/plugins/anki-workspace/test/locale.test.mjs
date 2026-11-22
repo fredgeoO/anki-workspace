@@ -160,3 +160,45 @@ test('card-fix tab labels translate in both languages', () => {
   // Host 半比面板旧时的明确提示（而不是笼统的 unknown method）。
   assert.match(t('panel.stale'), /重装|重启/)
 })
+
+test('study analysis tab replaces 每月报告 and its copy is translated', () => {
+  const locale = fakeLocale()
+  const { ctx, slots } = fakeContext(locale)
+  module.apply(ctx)
+  const main = slots.find((entry) => entry.options.name === 'main')
+  const t = main.component({}).props.t
+
+  assert.equal(t('tabs.report'), '学习分析')
+  assert.equal(t('study.title'), '学习分析')
+  assert.equal(t('study.refresh'), '刷新数据')
+  assert.equal(t('study.report.run'), '生成学习报告')
+  assert.equal(t('study.section.speed'), '学习速度')
+  assert.equal(t('study.window.d30'), '最近 30 天')
+  assert.equal(t('study.col.perDay'), '日均')
+  assert.match(t('study.note.window'), /有效天数/)
+  assert.match(t('study.def.dedupe'), /词形/)
+})
+
+test('edit-example tab is renamed to 修改例句 and its copy is translated', () => {
+  const locale = fakeLocale()
+  const { ctx, slots } = fakeContext(locale)
+  module.apply(ctx)
+  const main = slots.find((entry) => entry.options.name === 'main')
+  const t = main.component({}).props.t
+
+  assert.equal(t('tabs.editExample'), '修改例句')
+  assert.equal(t('card.editExample.title'), '修改例句')
+  assert.match(t('card.editExample.desc'), /Jisho/)
+  assert.match(t('card.editExample.desc'), /配音/)
+  assert.equal(t('card.editExample.lookup'), '查卡片')
+  assert.equal(t('card.editExample.listJisho'), '列 Jisho 候选')
+  assert.equal(t('card.editExample.save'), '保存例句')
+  assert.match(t('card.editExample.withAinote'), /AINote/)
+  assert.match(t('card.editExample.translate'), /翻译/)
+  assert.match(t('card.editExample.translateTip'), /直译|翻译/)
+  assert.match(t('card.editExample.pickHint'), /替换/)
+  assert.match(t('card.editExample.remove'), /删除/)
+  assert.equal(t('card.editExample.audio'), '音频')
+  // 旧「增加例句」的 key 不再出现（避免面板显示原始 key）。
+  assert.equal(t('tabs.addExample'), 'tabs.addExample')
+})

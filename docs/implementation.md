@@ -56,7 +56,7 @@ analysis/         ──> docs/reports/*.md、data/vocab_cover/*、output/vocab_
 |---|---|---|
 | 1 抽候选 | Sudachi + 词库索引 | 逐句分词 → 词典形 → 只在三个词汇牌组命中才算候选；复合词再拼查一次。**窗口 = 你指定的那一集**（默认只这一集，给目录或 `--season` 才整季） |
 | 2 排除懂的 | 代码 | 按笔记判已学/挂起；只挡没有 JAR 排名（字段空 / 0 / 999999）；读音闸（卡片读音 ∩ 字幕读音） |
-| 3 排序 | **本地模型，一集一次** | 读整集台词 + 本集候选，按「动漫对白实用度 > 学习/编卡价值 > 一般通用度」给有序名单；**各集并行**（端点开几个槽用几个）；模型钉 128K 的 `qwen3.8-flash-next-iq3_s`，换档要显式 `--model` |
+| 3 排序 | **本地模型，一集一次** | 读整集台词 + 本集候选，按「动漫对白实用度 > 学习/编卡价值 > 一般通用度」给有序名单；**各集并行**（端点开几个槽用几个）；模型默认用路由器当下在服务的那个（`/props`），要固定档位显式 `--model` / `--profile` |
 | 4 兜底 | 公式 | 模型不可用 / `--no-llm-rank` / 候选为空时才定序 |
 
 公式仍保留，但只做兜底与参考列：
@@ -150,6 +150,23 @@ tab 底部的每季生词区。
 都是这条链跑出来的。报告数字随快照漂移，引用时以文件头的生成时间为准。
 字段级口径与数据链细节见 [architecture.md §4-5](architecture.md)。
 
+### 4.1 学习分析（study profile，2026-11-22）
+
+`cli.py study stats` / `report` 只读 live 收藏，回答「去重后词汇量、最近各窗口平均学多少、留存/负荷怎么样」。
+它和上一节的 `vocab cover` **不共用分母**：这里只看两个词汇 note type
+（`Japanese Vocabulary` + `eggrolls-JLPT10k-v3.5`），按 `Word`/`VocabKanji` NFKC 去重；
+已学 = `cards.reps > 0`（至少复习过，不等于成熟）；成熟 = 任一卡 `type=2` 且 `ivl>=21`；
+专有名词/语法/例句卡不计入词汇量。日界用 Anki `rollover`（04:00）+ 固定 UTC+08:00
+（本机无 tzdata，不处理夏令时）。
+
+- `study stats --json` → `schema: 1` profile：`data / definitions / vocabulary / speed /
+  retention / behavior / load / forecast / weak / grammar / example_cards / quality`。
+- `study report --json` → 同一 profile + `output/reports/study/study-YYYY-MM-DD.{md,json}`
+  与 `study-latest.*`；Markdown 含口径与「给 AI 的分析提示」。
+- 插件面板「学习分析」tab 通过 Host `study-profile` / `study-report-file` 调这两个命令，
+  5 分钟缓存；原月度 ankiR 报告保留为同一 tab 的次级区块。
+- **不写 Anki**；学习分析不依赖 R，和 `cli.py r report` 是两条独立链路。
+
 ## 5. 测试矩阵
 
 `code/tests/` 现 27 个回归测试都是**独立脚本、纯离线**（不连网、不碰 Anki 写接口），秒级返回。跑法：
@@ -182,6 +199,7 @@ tab 底部的每季生词区。
 | `test_episode_retag.py` | 编排 retag：走 `write_tags` 双向回读、演练不写 |
 | `test_episode_scripts.py` | 编排脚本表存在性 + `rank` 进程内调用 |
 | `test_cli_entries.py` | cli 入口表存在性、`list --check`、`resolve` 路径 |
+| `test_study_profile.py` | 学习分析去重/窗口/成熟度/缺失字段/报告生成（临时 SQLite，纯离线） |
 | `test_ruby_wrap.py` | `<ruby>` 构造唯一：wrap / to_ruby / ruby_word / ruby_text |
 | `test_core6000_text.py` | core6000 ② 的纯渲染：词性中文化、注音、词表目标行/去重，且只实现一份 |
 | `test_import_guard.py` | execution 跨脚本借用的白名单（issue #5）：白名单外新增即失败；汉字/假名正则不许再造第二份。issue #12 后按**相对 `code/execution/` 的路径**扫子夹（`core6000/…`、`lesson/…`），同族配对的键也跟着改 |

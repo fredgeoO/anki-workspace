@@ -7,6 +7,10 @@ description: anki-workspace 的**学习分析报告**入口：用 R 包 ankiR（
 
 本技能覆盖**一件事**：把 ankiR 的统计/图表跑出来，写成一份有出处、能复核的分析报告。
 
+> **快速学习分析（不跑 R）**：面板「学习分析」tab 与 `python code/cli.py study stats|report`
+> 走纯 Python 只读快照，出去重词汇量/学习速度/留存/负荷；报告落 `output/reports/study/`。
+> 本技能的月度 ankiR 报告仍是独立链路，两者口径不同，别混用数字。
+
 **它不替代任何卡技能**：要找「哪个词答错了」→ `jp-anki-daily-weak`；要讲词、改卡、排期 →
 各自的 `jp-anki-*` 技能。ankiR 只看聚合数字，**不看卡片内容语义**。
 

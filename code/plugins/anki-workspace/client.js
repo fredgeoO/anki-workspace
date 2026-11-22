@@ -42,22 +42,72 @@ window.__ModuleLoader__.load({
       'status.media': 'media',
       'status.latency': 'latency',
       'tabs.aria': 'Workspace panels',
-      'tabs.addExample': 'Add example',
+      'tabs.editExample': 'Edit examples',
       'tabs.todayNew': "Today's new words",
       'tabs.cover': 'Vocabulary coverage',
-      'tabs.report': 'Monthly report',
-      'card.addExample.title': 'Add example sentence',
-      'card.addExample.desc': 'gen → tts → apply for words you named (searched in core6000 + mined-vocab decks). New sentences come from jisho, not the model. Writes by default; uncheck to dry-run.',
-      'card.addExample.words': 'Words (comma/space separated)',
-      'card.addExample.noteIds': 'Note IDs (optional)',
-      'card.addExample.limit': 'Limit',
-      'card.addExample.run': 'Run chain',
-      'card.addExample.commit': 'Write to Anki (--commit, on by default)',
-      'card.addExample.listJisho': 'List Jisho candidates',
-      'card.addExample.candidates': 'Jisho candidate sentences',
-      'card.addExample.pickHint': 'Pick one (or none = auto-pick), then run the chain to overwrite the card.',
-      'card.addExample.rubyWarn': 'ruby check failed',
-      'card.addExample.none': 'No Jisho candidates listed (the word may already have a second sentence, or Jisho has no usable example).',
+      'tabs.report': 'Study analysis',
+      'card.editExample.title': 'Edit example sentences',
+      'card.editExample.desc': 'Look a card up by word, then edit its sentences one by one: swap (pick from real Jisho corpora), append, delete, or move up/down to change display order. Saving also rewrites Sentence HTML (ruby), the translation and sentence audio (new sentences are re-synthesised; untouched sentences stay byte-identical). Multiple cards for one word are listed for you to pick; this card type holds two sentences (the AINote has ①/② only).',
+      'card.editExample.wordInput': 'Word (dictionary form)',
+      'card.editExample.wordTip': 'Searches the whole collection by the Word field (example deck + the three vocabulary decks); several matches are all listed for you to choose.',
+      'card.editExample.lookup': 'Find card',
+      'card.editExample.lookupTip': 'Find every editable example card for this word; a single match is loaded automatically.',
+      'card.editExample.cards': 'Matching cards',
+      'card.editExample.pickCard': 'Several cards match this word: pick one in the list, then press Load.',
+      'card.editExample.loadCard': 'Load',
+      'card.editExample.none': 'No card has this exact Word and the Sentence / AINote / Sentence HTML fields.',
+      'card.editExample.sentences': 'Sentences',
+      'card.editExample.cn': 'Chinese translation',
+      'card.editExample.audio': 'audio',
+      'card.editExample.noAudio': 'no audio',
+      'card.editExample.noRuby': 'no ruby',
+      'card.editExample.up': 'Move up (show earlier)',
+      'card.editExample.down': 'Move down (show later)',
+      'card.editExample.remove': 'Delete this sentence',
+      'card.editExample.pendingCn': 'Translation is empty: with "translate missing" on it is filled by the local model on save, otherwise type it yourself.',
+      'card.editExample.jisho': 'Real sentences from Jisho',
+      'card.editExample.jishoHint': 'Press "List Jisho candidates" to fetch real corpora (Tatoeba / Jreibun; read-only, no model call).',
+      'card.editExample.listJisho': 'List Jisho candidates',
+      'card.editExample.maxLen': 'max chars',
+      'card.editExample.pickHint': 'Click a candidate, then press "Replace #N" or "Append as new sentence"; ',
+      'card.editExample.autoPick': 'Auto pick',
+      'card.editExample.autoTip': 'Follow the same rules core6000 uses when it picks a sentence on its own (ruby OK, contains the target word, length, not too similar to sentence 1) and put that sentence into the draft. When the card already has two sentences the last one is replaced. Writing still waits for "Save sentences".',
+      'card.editExample.autoHint': 'auto-picked #',
+      'card.editExample.autoBadge': 'auto pick',
+      'card.editExample.autoNone': 'No candidate passes the automatic pick',
+      'card.editExample.autoRuby': 'ruby check failed',
+      'card.editExample.autoKana': 'word form mismatch',
+      'card.editExample.autoTarget': 'target word missing',
+      'card.editExample.autoLength': 'length out of range',
+      'card.editExample.autoSimilar': 'too similar to sentence 1',
+      'card.editExample.autoEmpty': 'no candidates',
+      'card.editExample.replace': 'Replace #',
+      'card.editExample.append': 'Append as new sentence',
+      'card.editExample.full': 'Already two sentences (card limit)',
+      'card.editExample.noJisho': 'No usable Jisho candidate (nothing found or everything was filtered out).',
+      'card.editExample.rubyWarn': 'ruby check failed',
+      'card.editExample.noTarget': 'target word missing',
+      'card.editExample.save': 'Save sentences',
+      'card.editExample.dryRun': 'Dry-run save',
+      'card.editExample.saveHint': 'Also rewrites the AINote (two-sentence cards) right after saving; untick to touch only the sentence fields.',
+      'card.editExample.saveTip': 'Writes Sentence / Sentence HTML / Sentence Translation / Sentence Audio; backs up first and reads back after.',
+      'card.editExample.commit': 'Write to Anki (--commit, on by default)',
+      'card.editExample.commitTip': 'On = really write; off = dry run (nothing written, no audio synthesised).',
+      'card.editExample.withAinote': 'Rewrite AINote (①②) too',
+      'card.editExample.ainoteTip': 'After a successful save, rewrite the AINote from the two sentences (same ①② prompt as Card Fix).',
+      'card.editExample.translate': 'Translate missing sentences',
+      'card.editExample.translateTip': 'New or cleared translations are translated by the local model; turn it off and you must type them yourself.',
+      'card.editExample.failed': 'Failed',
+      'card.editExample.ok': 'Done',
+      'card.editExample.changed': 'Changed fields',
+      'card.editExample.nop': 'none (nop)',
+      'card.editExample.verified': 'read-back OK',
+      'card.editExample.result': 'Result',
+      'card.editExample.noValue': 'Nothing returned',
+      'card.editExample.output': 'Raw script output',
+      'card.editExample.backup': 'Backup',
+      'card.editExample.tts': 'needs new audio',
+      'card.editExample.translated': 'model translation',
       'currentWord.btn': 'Get current word',
       'currentWord.tip': 'Read the Word field of the card Anki is showing right now (guiCurrentCard) and fill it into this input. Anki must be in review mode.',
       'currentWord.none': 'Anki has no card on screen — it only counts as "on screen" in the reviewer (Browse / stats / editor windows don\'t). Switch Anki to the reviewer, then click again. Losing Windows focus to this panel does NOT break it.',
@@ -100,10 +150,10 @@ window.__ModuleLoader__.load({
       'card.cover.top': 'Top',
       'card.cover.screen': 'Screen new words',
       'card.cover.run': 'Analyze',
-      'card.report.title': 'Monthly study report',
+      'card.report.title': 'Monthly ankiR report',
       'card.report.desc': 'Run the ankiR report once per month. Existing report is skipped unless forced.',
       'card.report.force': 'Rebuild even if this month exists',
-      'card.report.run': 'Generate report',
+      'card.report.run': 'Generate / rebuild monthly report',
       'card.report.exists': 'This month already has a report',
       'card.report.missing': 'No report for this month yet',
       'report.title': 'ankiR monthly report',
@@ -139,6 +189,138 @@ window.__ModuleLoader__.load({
       'report.size': 'Size',
       'report.generated': 'File time',
       'report.raw': 'Raw JSON',
+      'study.title': 'Study analysis',
+      'study.sub': 'Read-only live collection; one word form counts once; nothing is written to Anki.',
+      'study.refresh': 'Refresh data',
+      'study.refreshTip': 'Recompute from the live collection (read-only copy); bypasses the 5-minute cache.',
+      'study.report.run': 'Generate study report',
+      'study.report.runTip': 'Write Markdown + JSON under output/reports/study/ for you or an AI.',
+      'study.loading': 'Computing study profile…',
+      'study.empty': 'No study profile yet. Press "Refresh data" to compute it.',
+      'study.failed': 'Could not compute the study profile.',
+      'study.dataThrough': 'Data through',
+      'study.generated': 'Generated',
+      'study.vocabHero': 'Studied words (deduped)',
+      'study.vocabAll': 'Deck vocabulary',
+      'study.vocabUnstudied': 'Not studied',
+      'study.vocabMature': 'Mature',
+      'study.vocabYoung': 'Young',
+      'study.notes': 'Notes',
+      'study.duplicates': 'Duplicate word forms',
+      'study.dedupe': 'One word form counts once; multi-card words use the earliest first review. Proper nouns and example cards are excluded.',
+      'study.section.vocab': 'Vocabulary size (deduped)',
+      'study.section.speed': 'Learning speed',
+      'study.section.retention': 'Memory quality',
+      'study.section.behavior': 'Learning behaviour',
+      'study.section.load': 'Load & forecast',
+      'study.section.weak': 'Weak spots',
+      'study.section.grammar': 'Grammar & example cards',
+      'study.section.quality': 'Data quality',
+      'study.section.report': 'Report',
+      'study.byDeck': 'By deck',
+      'study.byJiten': 'By Jiten anime rank',
+      'study.byJlpt': 'By JLPT level',
+      'study.byCore': 'Core 6,000 coverage',
+      'study.maturityDepth': 'Maturity depth (max interval)',
+      'study.col.metric': 'Metric',
+      'study.col.value': 'Value',
+      'study.col.note': 'Note',
+      'study.col.window': 'Window',
+      'study.col.new': 'New words',
+      'study.col.days': 'Effective days',
+      'study.col.perDay': 'Per day',
+      'study.col.perWeek': 'Per week',
+      'study.col.perMonth': 'Per month',
+      'study.col.all': 'All',
+      'study.col.studied': 'Studied',
+      'study.col.mature': 'Mature',
+      'study.col.band': 'Band',
+      'study.col.level': 'Level',
+      'study.col.notes': 'Notes',
+      'study.col.words': 'Words',
+      'study.col.deck': 'Deck',
+      'study.col.reviews': 'Reviews',
+      'study.col.rate': 'Retention',
+      'study.col.word': 'Word',
+      'study.col.reading': 'Reading',
+      'study.col.lapses': 'Lapses',
+      'study.col.model': 'Model',
+      'study.col.missingReading': 'Missing reading',
+      'study.col.missingMeaning': 'Missing meaning',
+      'study.col.missingExample': 'Missing example',
+      'study.col.missingAudio': 'Missing audio',
+      'study.col.missingAinote': 'Missing AINote',
+      'study.col.missingJiten': 'Missing Jiten',
+      'study.window.d1': 'Last 1 day',
+      'study.window.d7': 'Last 7 days',
+      'study.window.d14': 'Last 2 weeks',
+      'study.window.d30': 'Last 30 days',
+      'study.window.d90': 'Last 3 months',
+      'study.window.d180': 'Last 6 months',
+      'study.window.d365': 'Last year',
+      'study.trend': 'Last 30 days vs previous 30',
+      'study.trendUp': 'up',
+      'study.trendDown': 'down',
+      'study.trendFlat': 'flat',
+      'study.noData': '—',
+      'study.note.window': 'Short windows are noisy; a year window only has 167 days of data, so it uses effective days, not 365.',
+      'study.note.retention': 'Retention = non-Again share, learning cards included.',
+      'study.note.load': 'Due/load uses Anki col.crt relative-day due; backlog ETA is a linear extrapolation from the last 30 days.',
+      'study.monthly': 'Monthly new words',
+      'study.weekly': 'Weekly new words',
+      'study.cumulative': 'Cumulative deduped words (last 90 days)',
+      'study.retentionAll': 'All time',
+      'study.retention7': '7 days',
+      'study.retention30': '30 days',
+      'study.retention90': '90 days',
+      'study.interval': 'Interval',
+      'study.mature': 'Mature',
+      'study.young': 'Young',
+      'study.hours': 'Reviews by hour',
+      'study.weekdays': 'Reviews by weekday',
+      'study.weekday.mon': 'Mon',
+      'study.weekday.tue': 'Tue',
+      'study.weekday.wed': 'Wed',
+      'study.weekday.thu': 'Thu',
+      'study.weekday.fri': 'Fri',
+      'study.weekday.sat': 'Sat',
+      'study.weekday.sun': 'Sun',
+      'study.daysStudied': 'Days studied',
+      'study.currentStreak': 'Current streak',
+      'study.longestStreak': 'Longest streak',
+      'study.reviewsPerDay': 'Reviews / study day',
+      'study.minutesPerDay': 'Minutes / study day',
+      'study.secondsPerReview': 'Seconds / review',
+      'study.dueToday': 'Due today',
+      'study.overdue': 'Overdue >7d',
+      'study.learning': 'Learning',
+      'study.newCards': 'New cards (all)',
+      'study.newVocabWords': 'New vocabulary words',
+      'study.newVocabCards': 'New vocabulary cards',
+      'study.future': 'Due in the next 14 days',
+      'study.futureTotal': 'Total next 14 days',
+      'study.clearBacklog': 'Clear backlog at 30-day pace',
+      'study.milestone': 'Next milestone',
+      'study.eta': 'ETA',
+      'study.daysUnit': 'days',
+      'study.wordsUnit': 'words',
+      'study.weakDecks': 'Deck retention (lowest 5, ≥100 reviews)',
+      'study.leech': 'High-lapse / leech words',
+      'study.leechEmpty': 'No high-lapse words.',
+      'study.grammarPoints': 'Grammar points',
+      'study.exampleCards': 'Example cards',
+      'study.qualityModel': 'Model',
+      'study.qualityNote': 'Missing fields are counts; they do not change the vocabulary numbers directly.',
+      'study.report.generated': 'Report generated',
+      'study.report.md': 'Markdown',
+      'study.report.json': 'JSON',
+      'study.report.preview': 'Markdown preview',
+      'study.report.empty': 'No report generated yet.',
+      'study.report.failed': 'Report generation failed.',
+      'study.def.studied': 'Studied = at least one review (cards.reps > 0).',
+      'study.def.mature': 'Mature = any card type=2 and interval ≥21 days.',
+      'study.def.dedupe': 'Vocabulary = Japanese Vocabulary + eggrolls cards; one word form counts once.',
+      'study.def.day': 'Day boundary = Anki rollover (04:00) + fixed UTC+08:00.',
       'picker.browse': 'Browse…',
       'picker.clear': 'Clear',
       'picker.cancel': 'Cancel',
@@ -324,22 +506,72 @@ window.__ModuleLoader__.load({
       'status.media': '媒体',
       'status.latency': '耗时',
       'tabs.aria': '工作区面板',
-      'tabs.addExample': '增加例句',
+      'tabs.editExample': '修改例句',
       'tabs.todayNew': '今日选词',
       'tabs.cover': '词汇覆盖率',
-      'tabs.report': '每月报告',
-      'card.addExample.title': '增加例句',
-      'card.addExample.desc': '点名的词（core6000 ＋ 素材生词两个卡组自动查找）：gen → tts → apply。新例句取自 jisho 真实语料，不由模型造句。默认真写库，取消勾选才演练。',
-      'card.addExample.words': '词形（逗号/空格分隔）',
-      'card.addExample.noteIds': 'noteId（可选）',
-      'card.addExample.limit': '张数上限',
-      'card.addExample.run': '跑三步',
-      'card.addExample.commit': '真写库（--commit，默认勾选）',
-      'card.addExample.listJisho': '列 Jisho 候选',
-      'card.addExample.candidates': 'Jisho 候选例句',
-      'card.addExample.pickHint': '选一条（或不选 = 自动挑选），再跑三步覆写卡片资料。',
-      'card.addExample.rubyWarn': '振假名不合格',
-      'card.addExample.none': '没有列出任何 Jisho 候选（该词可能已有第二句，或 Jisho 无可用例句）。',
+      'tabs.report': '学习分析',
+      'card.editExample.title': '修改例句',
+      'card.editExample.desc': '按单词查卡，选中一张卡后逐句改：换句（从 Jisho 真实语料挑）、追加、删除、↑↓ 调显示顺序。保存后连带更新 Sentence HTML（振假名）、译文与例句配音（新句自动重新合成，没改的句子逐字保留）。同词多张卡时先在下拉里选卡；本卡型最多两句（AINote 只有 ①② 两段）。',
+      'card.editExample.wordInput': '单词名（词典形）',
+      'card.editExample.wordTip': '按 Word 字段在整库查例句卡（例句 deck ＋ 高频 6000 / 考级 / 素材生词）；同词多张时全部列出来让你选。',
+      'card.editExample.lookup': '查卡片',
+      'card.editExample.lookupTip': '按单词查所有可改的例句卡；只有一张时自动载入。',
+      'card.editExample.cards': '候选卡',
+      'card.editExample.pickCard': '这个单词命中多张卡：在下拉里选一张，点「载入」。',
+      'card.editExample.loadCard': '载入',
+      'card.editExample.none': '没找到 Word 等于这个单词、且带 Sentence / AINote / Sentence HTML 的卡。',
+      'card.editExample.sentences': '例句',
+      'card.editExample.cn': '中文译文',
+      'card.editExample.audio': '音频',
+      'card.editExample.noAudio': '无音频',
+      'card.editExample.noRuby': '无振假名',
+      'card.editExample.up': '上移（提前显示）',
+      'card.editExample.down': '下移（推后显示）',
+      'card.editExample.remove': '删除这句',
+      'card.editExample.pendingCn': '译文空着：勾了「新句缺译文时用模型翻译」保存时会自动翻，否则请手填。',
+      'card.editExample.jisho': 'Jisho 真实例句',
+      'card.editExample.jishoHint': '点「列 Jisho 候选」抓这个词的真实语料（Tatoeba / Jreibun，只读、不调模型）。',
+      'card.editExample.listJisho': '列 Jisho 候选',
+      'card.editExample.maxLen': '句长上限',
+      'card.editExample.pickHint': '点一条选中，再点「替换第 N 句」或「追加为新句」；',
+      'card.editExample.autoPick': '自动挑一句',
+      'card.editExample.autoTip': '按 core6000 自动挑选的同一套规则（振假名合格、含目标词、句长、与第一句不像）挑一条直接补进草稿；卡上已有两句就换掉最后一句。写库仍由「保存例句」那一下决定。',
+      'card.editExample.autoHint': '已自动选中第 ',
+      'card.editExample.autoBadge': '自动挑选',
+      'card.editExample.autoNone': '没有能自动挑的候选',
+      'card.editExample.autoRuby': '振假名不合格',
+      'card.editExample.autoKana': '词形写法不符',
+      'card.editExample.autoTarget': '不含目标词',
+      'card.editExample.autoLength': '句长不合适',
+      'card.editExample.autoSimilar': '与第一句太像',
+      'card.editExample.autoEmpty': '没有候选',
+      'card.editExample.replace': '替换第',
+      'card.editExample.append': '追加为新句',
+      'card.editExample.full': '已满两句（本卡型上限）',
+      'card.editExample.noJisho': '没有可用的 Jisho 候选（可能查不到例句，或都被过滤掉了）。',
+      'card.editExample.rubyWarn': '振假名不合格',
+      'card.editExample.noTarget': '不含目标词',
+      'card.editExample.save': '保存例句',
+      'card.editExample.dryRun': '演练保存',
+      'card.editExample.saveHint': '保存后自动重写 AINote（两句卡）；取消勾选可只改句字段。',
+      'card.editExample.saveTip': '写 Sentence / Sentence HTML / Sentence Translation / Sentence Audio；写前备份、写后回读。',
+      'card.editExample.commit': '真写库（--commit，默认勾选）',
+      'card.editExample.commitTip': '默认勾选＝真写库；取消勾选只演练，不写 Anki、也不合成音频。',
+      'card.editExample.withAinote': '同时重写 AINote（①②）',
+      'card.editExample.ainoteTip': '保存成功后紧接着按卡上两句重写 AINote（与「卡片修正」同一套 ①② 提示词）。',
+      'card.editExample.translate': '新句缺译文时用模型翻译',
+      'card.editExample.translateTip': '新句（或清空了译文的句子）交给本地模型直译；关掉就必须手填译文才能保存。',
+      'card.editExample.failed': '失败',
+      'card.editExample.ok': '完成',
+      'card.editExample.changed': '改动字段',
+      'card.editExample.nop': '无（nop）',
+      'card.editExample.verified': '回读通过',
+      'card.editExample.result': '修改结果',
+      'card.editExample.noValue': '没有返回内容',
+      'card.editExample.output': '脚本原始输出',
+      'card.editExample.backup': '备份',
+      'card.editExample.tts': '需重新配音',
+      'card.editExample.translated': '模型翻译',
       'currentWord.btn': '获取当前单词',
       'currentWord.tip': '读取 Anki 复习界面正在显示的卡片的 Word 字段（guiCurrentCard），填进这个输入框。需要 Anki 处于复习模式。',
       'currentWord.none': 'Anki 当前界面没有卡：只有「复习界面」正在显示的卡才算，浏览列表 / 统计页 / 编辑弹窗都不算。把 Anki 切到复习窗口再点一次即可——注意：焦点被这个面板抢走不影响取词，不用一直盯着 Anki。',
@@ -382,10 +614,10 @@ window.__ModuleLoader__.load({
       'card.cover.top': 'Top',
       'card.cover.screen': '筛选新词',
       'card.cover.run': '分析',
-      'card.report.title': '每月学习报告',
-      'card.report.desc': '每月跑一次 ankiR 报告；本月已有就跳过，可强制重建。',
+      'card.report.title': '月度 ankiR 报告',
+      'card.report.desc': '每月跑一次 ankiR 报告；本月已有就跳过，可强制重建。它只看聚合数字，和上面的学习分析互不影响。',
       'card.report.force': '本月已有也重建',
-      'card.report.run': '生成报告',
+      'card.report.run': '生成 / 重建月度报告',
       'card.report.exists': '本月已有报告',
       'card.report.missing': '本月还没有报告',
       'report.title': 'ankiR 月度报告',
@@ -421,6 +653,138 @@ window.__ModuleLoader__.load({
       'report.size': '大小',
       'report.generated': '文件时间',
       'report.raw': '原始 JSON',
+      'study.title': '学习分析',
+      'study.sub': '只读 live 收藏；同一词形只算一次；不写 Anki。',
+      'study.refresh': '刷新数据',
+      'study.refreshTip': '从 live 收藏重新计算（只读副本），绕过 5 分钟缓存。',
+      'study.report.run': '生成学习报告',
+      'study.report.runTip': '在 output/reports/study/ 写 Markdown + JSON，自己看或交给 AI。',
+      'study.loading': '正在计算学习分析…',
+      'study.empty': '还没有学习分析数据。点「刷新数据」计算。',
+      'study.failed': '学习分析计算失败。',
+      'study.dataThrough': '数据截至',
+      'study.generated': '生成时间',
+      'study.vocabHero': '已学词汇量（去重）',
+      'study.vocabAll': '卡组总词库',
+      'study.vocabUnstudied': '未学',
+      'study.vocabMature': '成熟词',
+      'study.vocabYoung': '年轻词',
+      'study.notes': '笔记',
+      'study.duplicates': '重复词形',
+      'study.dedupe': '同一词形只算一次，多张卡取最早的首次复习日；专有名词/例句卡不计入。',
+      'study.section.vocab': '词汇规模（去重）',
+      'study.section.speed': '学习速度',
+      'study.section.retention': '记忆质量',
+      'study.section.behavior': '学习行为',
+      'study.section.load': '负荷与预测',
+      'study.section.weak': '弱项',
+      'study.section.grammar': '语法与例句',
+      'study.section.quality': '数据质量',
+      'study.section.report': '报告',
+      'study.byDeck': '按牌组',
+      'study.byJiten': '按 Jiten 动漫频段',
+      'study.byJlpt': '按 JLPT 级别',
+      'study.byCore': '核心 6,000 词覆盖',
+      'study.maturityDepth': '成熟度深度（按最大间隔）',
+      'study.col.metric': '指标',
+      'study.col.value': '数值',
+      'study.col.note': '说明',
+      'study.col.window': '窗口',
+      'study.col.new': '新增词',
+      'study.col.days': '有效天数',
+      'study.col.perDay': '日均',
+      'study.col.perWeek': '周均',
+      'study.col.perMonth': '月均',
+      'study.col.all': '全部',
+      'study.col.studied': '已学',
+      'study.col.mature': '成熟',
+      'study.col.band': '频段',
+      'study.col.level': '级别',
+      'study.col.notes': '笔记',
+      'study.col.words': '词形',
+      'study.col.deck': '牌组',
+      'study.col.reviews': '复习',
+      'study.col.rate': '留存',
+      'study.col.word': '词形',
+      'study.col.reading': '读音',
+      'study.col.lapses': 'lapses',
+      'study.col.model': '模型',
+      'study.col.missingReading': '缺读音',
+      'study.col.missingMeaning': '缺释义',
+      'study.col.missingExample': '缺例句',
+      'study.col.missingAudio': '缺音频',
+      'study.col.missingAinote': '缺 AINote',
+      'study.col.missingJiten': '缺 Jiten',
+      'study.window.d1': '最近 1 天',
+      'study.window.d7': '最近 7 天',
+      'study.window.d14': '最近 2 周',
+      'study.window.d30': '最近 30 天',
+      'study.window.d90': '最近 3 个月',
+      'study.window.d180': '最近半年',
+      'study.window.d365': '最近一年',
+      'study.trend': '近 30 天 vs 前 30 天',
+      'study.trendUp': '上升',
+      'study.trendDown': '下降',
+      'study.trendFlat': '持平',
+      'study.noData': '—',
+      'study.note.window': '短窗口噪声大；一年窗口目前只有 167 天数据，按有效天数算，不拿 365 硬除。',
+      'study.note.retention': '留存 = 非 Again 的复习占比，含学习卡。',
+      'study.note.load': '到期/负荷用 Anki col.crt 相对天数口径；积压 ETA 只是按近 30 天速度的线性外推。',
+      'study.monthly': '每月新增',
+      'study.weekly': '每周新增',
+      'study.cumulative': '累计去重词数（近 90 天）',
+      'study.retentionAll': '全期',
+      'study.retention7': '7 天',
+      'study.retention30': '30 天',
+      'study.retention90': '90 天',
+      'study.interval': '间隔',
+      'study.mature': '成熟',
+      'study.young': '年轻',
+      'study.hours': '按时段复习',
+      'study.weekdays': '按星期复习',
+      'study.weekday.mon': '周一',
+      'study.weekday.tue': '周二',
+      'study.weekday.wed': '周三',
+      'study.weekday.thu': '周四',
+      'study.weekday.fri': '周五',
+      'study.weekday.sat': '周六',
+      'study.weekday.sun': '周日',
+      'study.daysStudied': '学习天数',
+      'study.currentStreak': '当前连续',
+      'study.longestStreak': '最长连续',
+      'study.reviewsPerDay': '学习日日均复习',
+      'study.minutesPerDay': '学习日日均时长',
+      'study.secondsPerReview': '单次复习',
+      'study.dueToday': '今日到期',
+      'study.overdue': '逾期 >7 天',
+      'study.learning': '学习中',
+      'study.newCards': '新卡（全库）',
+      'study.newVocabWords': '词汇新词积压',
+      'study.newVocabCards': '词汇新卡',
+      'study.future': '未来 14 天到期',
+      'study.futureTotal': '未来 14 天合计',
+      'study.clearBacklog': '按近 30 天速度清空积压',
+      'study.milestone': '下一里程碑',
+      'study.eta': '预计',
+      'study.daysUnit': '天',
+      'study.wordsUnit': '词',
+      'study.weakDecks': '牌组留存（复习量 ≥100，最低 5 个）',
+      'study.leech': '高 lapse / leech 词',
+      'study.leechEmpty': '没有高 lapse 词。',
+      'study.grammarPoints': '语法点',
+      'study.exampleCards': '例句卡',
+      'study.qualityModel': '模型',
+      'study.qualityNote': '缺失字段只是计数，不直接改变词汇量口径。',
+      'study.report.generated': '报告已生成',
+      'study.report.md': 'Markdown',
+      'study.report.json': 'JSON',
+      'study.report.preview': 'Markdown 预览',
+      'study.report.empty': '还没有生成报告。',
+      'study.report.failed': '报告生成失败。',
+      'study.def.studied': '已学 = 至少复习过一次（cards.reps > 0）。',
+      'study.def.mature': '成熟 = 任一卡 type=2 且间隔 ≥21 天。',
+      'study.def.dedupe': '词汇 = Japanese Vocabulary + eggrolls 两个笔记类型；同一词形只算一次。',
+      'study.def.day': '日界 = Anki rollover（04:00）+ 固定 UTC+08:00。',
       'picker.browse': '浏览…',
       'picker.clear': '清除',
       'picker.cancel': '取消',
@@ -581,7 +945,7 @@ window.__ModuleLoader__.load({
 
     // Panels 3–6 share one slot; only the active one is visible.
     const TABS = [
-      { id: 'add-example', label: 'tabs.addExample' },
+      { id: 'edit-example', label: 'tabs.editExample' },
       { id: 'today-new', label: 'tabs.todayNew' },
       { id: 'vocab-cover', label: 'tabs.cover' },
       { id: 'study-report', label: 'tabs.report' },
@@ -765,7 +1129,28 @@ window.__ModuleLoader__.load({
 .anki-report-row{display:grid;grid-template-columns:minmax(76px,120px) 1fr 72px;gap:8px;align-items:center;font-size:11.5px}
 .anki-report-row .anki-bar{height:7px}
 .anki-report-row b{font-weight:650;font-variant-numeric:tabular-nums;text-align:right;color:var(--dsw-alias-label-primary)}
-@media (max-width:720px){.anki-form-grid{grid-template-columns:minmax(0,1fr)}}
+.anki-study-tab{display:flex;flex-direction:column;gap:14px;min-width:0}
+.anki-study-result{display:flex;flex-direction:column;gap:12px;min-width:0}
+.anki-study-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.anki-study-hero .anki-hero strong{font-size:34px}
+.anki-study-hero-side{flex:1;min-width:220px;max-width:460px}
+.anki-study-meta{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.anki-study-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;min-width:0}
+.anki-study-block{min-width:0}
+.anki-subhead{margin:0 0 5px;font-size:11px;font-weight:650;letter-spacing:.02em;color:var(--dsw-alias-label-secondary)}
+.anki-study-table-wrap{overflow-x:auto;min-width:0}
+.anki-study-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.anki-study-table th,.anki-study-table td{padding:3px 6px;border-bottom:1px solid var(--dsw-alias-border-l1);text-align:left;white-space:nowrap}
+.anki-study-table th{font-size:10.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.anki-study-table td.num,.anki-study-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+.anki-minibars{display:flex;align-items:flex-end;gap:2px;height:56px;padding-top:4px}
+.anki-minibar{flex:1;min-width:2px;height:100%;display:flex;align-items:flex-end}
+.anki-minibar i{display:block;width:100%;border-radius:2px 2px 0 0;background:var(--dsw-alias-brand-primary);opacity:.75}
+.anki-study-chart{padding:4px 0}
+.anki-study-chart svg{display:block;width:100%;height:96px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
+.anki-study-note{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.anki-study-report{display:flex;flex-direction:column;gap:4px;min-width:0}
+@media (max-width:720px){.anki-form-grid{grid-template-columns:minmax(0,1fr)}.anki-study-hero{align-items:flex-start}}
 .anki-wordrow{display:flex;align-items:center;gap:8px}
 .anki-wordrow .anki-input{flex:1;min-width:0}
 .anki-wordrow .anki-btn{padding:6px 10px;font-size:12px}
@@ -789,6 +1174,10 @@ window.__ModuleLoader__.load({
 .anki-fixprev{border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-base);padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .anki-fixprev-sentence{font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
 .anki-fixactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.anki-sentlist{display:flex;flex-direction:column;gap:8px;min-width:0}
+.anki-sentrow{min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-base);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.anki-senthead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.anki-sentrow .anki-textarea{min-height:58px}
 `
 
     async function rpc(method, args) {
@@ -814,6 +1203,36 @@ window.__ModuleLoader__.load({
     function truncate(text, max) {
       const value = String(text == null ? '' : text)
       return value.length > max ? value.slice(0, max) + '\n…(截断)' : value
+    }
+
+    // 失败时最后一行非空输出：脚本直接报错（stdout 没有 JSON）时，
+    // 面板至少能显示那句原因（例如 argparse 的 usage 错误），不只给「失败」。
+    function lastOutputLine(text) {
+      const lines = String(text == null ? '' : text).split(/\r?\n/)
+        .map((line) => line.trim()).filter(Boolean)
+      return lines.length === 0 ? '' : lines[lines.length - 1]
+    }
+
+    // Python 侧 autoReason 的代码计数（`no-target 3 / too-similar 2`）→ 中英文案。
+    function autoReasonText(t, reason) {      const raw = String(reason == null ? '' : reason).trim()
+      if (raw === '') return ''
+      const known = {
+        ruby: 'autoRuby',
+        'kana-form': 'autoKana',
+        'no-target': 'autoTarget',
+        length: 'autoLength',
+        'too-similar': 'autoSimilar',
+        empty: 'autoEmpty',
+      }
+      const parts = raw.split('/').map((part) => part.trim()).filter(Boolean)
+      const words = parts.map((part) => {
+        const at = part.lastIndexOf(' ')
+        const code = at > 0 ? part.slice(0, at) : part
+        const count = at > 0 ? part.slice(at + 1) : ''
+        const key = known[code] ? t('card.editExample.' + known[code]) : code
+        return count === '' ? key : key + ' ' + count
+      })
+      return words.length === 0 ? '' : '（' + words.join('、') + '）'
     }
 
     function pct(value) {
@@ -853,14 +1272,19 @@ window.__ModuleLoader__.load({
     function formatValue(name, value, t) {
       const tr = typeof t === 'function' ? t : (key) => key
       if (value == null) return ''
-      if (name === 'add-example') {
-        const lines = [value.ok === true ? '三步完成' : '未完成', value.note || '']
-        for (const step of value.steps || []) {
-          lines.push('· ' + step.name + ': exit ' + (step.exitCode == null ? '?' : step.exitCode) +
-            (step.timedOut ? '（超时）' : '') + ' · ' + (step.durationMs == null ? '?' : step.durationMs) + ' ms')
+      if (name === 'edit-example') {
+        const r = value.result || {}
+        const rows = Array.isArray(r.sentences) ? r.sentences : []
+        const lines = [value.ok === true ? tr('card.editExample.ok') : tr('card.editExample.failed')]
+        if (Array.isArray(r.changed)) {
+          lines.push(tr('card.editExample.changed') + ': ' +
+            (r.changed.length > 0 ? r.changed.join('、') : tr('card.editExample.nop')))
         }
-        const last = (value.steps || []).slice(-1)[0]
-        if (last && last.output) lines.push('', truncate(last.output, 4000))
+        for (const row of rows) lines.push(row.index + '. ' + row.jp + ' — ' + (row.cn || '—'))
+        if (Array.isArray(r.audio && r.audio.made) && r.audio.made.length > 0) {
+          lines.push(tr('card.editExample.tts') + ': ' + r.audio.made.join('、'))
+        }
+        if (value.output) lines.push('', truncate(value.output, 4000))
         return lines.filter(Boolean).join('\n')
       }
       if (name === 'today-new') {
@@ -1796,7 +2220,8 @@ window.__ModuleLoader__.load({
 
     /**
      * 本地模型档位下拉（今日选词 / 增加例句共用）。
-     * value：'' = 默认（不注入旗标，跟随 local-llm.json + pin_active）；
+     * value：'' = 默认（不点名）：today-new 跟随路由器当下在服务的模型（/props）；
+     *        core6000 跟随 local-llm.json 的 profile + pin_active。
      *        'profile:<name>' → llmProfile；'model:<id>' → llmModel。
      * 选了 profile 或 model 都会**关掉 pin**（llm_client.py 2026-11-14 口径）：
      * 用你点名的档位，而不是端点当前在服务的模型。
@@ -1870,117 +2295,498 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'anki-meta' }, t('currentWord.noword'))
     }
 
-    function AddExampleCard(props) {
-      const { t, call, busy, result, results, tabbed, llmModels, llmChoice, setLlmChoice } = props
-      const [words, setWords] = React.useState('')
-      const [noteIds, setNoteIds] = React.useState('')
-      const [limit, setLimit] = React.useState('')
-      // 默认真写（用户 2026-11-09 定的规矩）：取消勾选才演练。
+    /**
+     * 「自动挑一句」的纯函数部分：自动挑中的候选 → 新句子数组。
+     * 没满上限就追加；已经满两句（本卡型上限）就换掉最后一句。
+     * 译文留空（保存时勾了「新句缺译文时用模型翻译」就由本地模型直译），
+     * 音频留空（新句按内容哈希重新配音）。
+     */
+    function withAutoSentence(sentences, cand, maxN) {
+      if (cand == null || typeof cand.jp !== 'string' || cand.jp === '') return null
+      const row = { jp: cand.jp, cn: '', ruby: cand.ruby || '', audio: '' }
+      const list = Array.isArray(sentences) ? sentences : []
+      if (list.length < maxN) return list.concat([row])
+      if (list.length === 0) return null
+      return list.map((s, i) => (i === list.length - 1 ? row : s))
+    }
+
+    /**
+     * 修改例句 tab（原「增加例句」）：先按单词选卡，再逐句编辑。
+     *
+     * 一句话的四种改法：换句（从 Jisho 真实语料挑）、追加、删除、↑↓ 调显示顺序。
+     * 保存走 `sentence_edit.py apply`：只写 Sentence / Sentence HTML / 译文 / 配音，
+     * 没改的句子逐字保留、新句按需重新合成；两句卡保存成功后再跑一次
+     * `card-fix(ainote)` 重写 ①② 讲解（可关）。同词多张卡时先在下拉里选卡，
+     * 不自动挑一张就写（和「卡片修正」同一套候选规则）。
+     *
+     * 选句是**自动为默认、手选为可选**：列完 Jisho 候选就把 Python 算好的
+     * `autoIndex`（与 core6000 gen 同一份规则）预选中，另有一键「自动挑一句」。
+     */
+    function EditExampleCard(props) {
+      const { t, call, busy, results, tabbed, llmChoice } = props
+      const [wordText, setWordText] = React.useState('')
+      const [lookup, setLookup] = React.useState(null)
+      const [cardIndex, setCardIndex] = React.useState(0)
+      const [draft, setDraft] = React.useState(null)
+      const [jisho, setJisho] = React.useState(null)
+      const [picked, setPicked] = React.useState(-1)
+      const [maxLen, setMaxLen] = React.useState('')
       const [commit, setCommit] = React.useState(true)
-      // Jisho 候选例句选择：listJisho 拉清单，pickIndex 钉住某条来覆写卡片资料。
-      const [jishoList, setJishoList] = React.useState(null)
-      const [pickIndex, setPickIndex] = React.useState(null)
-      const running = busy === 'add-example'
-      const runningList = busy === 'add-example-list'
+      const [withAinote, setWithAinote] = React.useState(true)
+      const [translate, setTranslate] = React.useState(true)
+
       const anyRunning = busy !== ''
-      const doList = () => {
-        if (words.trim() === '') return
-        setPickIndex(null)
-        call('add-example', 'jisho-list', { words: words.trim(), limit: limit.trim() === '' ? undefined : Number(limit) }, 'add-example-list').then((value) => {
-          if (value != null) setJishoList(value)
+      const runningLookup = busy === 'card-lookup'
+      const runningShow = busy === 'sentence-show'
+      const runningJisho = busy === 'sentence-jisho'
+      const runningApply = busy === 'sentence-apply'
+      const runningAinote = busy === 'card-fix-ainote'
+      const running = runningLookup || runningShow || runningJisho || runningApply || runningAinote
+      const cards = lookup && Array.isArray(lookup.cards) ? lookup.cards : []
+      const safeIndex = cards.length > 0 ? Math.min(Math.max(cardIndex, 0), cards.length - 1) : 0
+      const needsPick = cards.length > 1
+      const sentences = draft && Array.isArray(draft.sentences) ? draft.sentences : []
+      const maxN = jisho && Number.isInteger(jisho.max) ? jisho.max
+        : (draft && Number.isInteger(draft.max) ? draft.max : 2)
+      const candidates = jisho && Array.isArray(jisho.candidates) ? jisho.candidates : []
+      // 自动挑选（与 core6000 gen 的自动路径同一份规则，Python 侧算好）：1 起，0 = 没有。
+      // 列完候选会把它预选中，所以手选例句只是可选项，不是必经步骤。
+      const autoIndex = jisho && Number.isInteger(jisho.autoIndex) ? jisho.autoIndex : 0
+      const autoCand = autoIndex >= 1 && autoIndex <= candidates.length ? candidates[autoIndex - 1] : null
+      const pickedCand = picked >= 0 && picked < candidates.length ? candidates[picked] : null
+
+      const loadCard = async (noteId) => {
+        setDraft(null)
+        setJisho(null)
+        setPicked(-1)
+        const value = await call('sentence-show', 'sentence-show', { noteIds: String(noteId) }, 'sentence-show')
+        const r = value && value.result
+        if (!r) return
+        setDraft({
+          noteId: r.noteId,
+          word: r.word,
+          reading: r.reading,
+          max: r.max,
+          sentences: (r.sentences || []).map((s) => ({
+            jp: s.jp, cn: s.cn, ruby: s.ruby, audio: s.audio,
+          })),
         })
       }
-      const submit = () => call('add-example', 'add-example', {
-        words,
-        noteIds,
-        commit,
-        limit: limit.trim() === '' ? undefined : Number(limit),
-        jishoPick: pickIndex || undefined,
-        ...llmArgsFrom(llmChoice),
-      })
-      const candidates = jishoList && Array.isArray(jishoList.candidates) ? jishoList.candidates : []
+
+      const doLookup = async () => {
+        if (wordText.trim() === '') return
+        setLookup(null)
+        setDraft(null)
+        setJisho(null)
+        const value = await call('card-lookup', 'card-lookup', { word: wordText.trim() }, 'card-lookup')
+        setLookup(value)
+        setCardIndex(0)
+        const rows = value && Array.isArray(value.cards) ? value.cards : []
+        if (rows.length === 1) await loadCard(rows[0].noteId)
+      }
+
+      // 「获取当前单词」填词：旧候选与旧草稿都要清掉，避免拿上一个词的卡去执行。
+      const pickWord = (value) => { setWordText(value); setLookup(null); setDraft(null) }
+
+      const selectCard = (index) => {
+        setCardIndex(index)
+        const row = cards[index]
+        if (row) loadCard(row.noteId)
+      }
+
+      const updateSentence = (index, patch) => {
+        setDraft((prev) => {
+          if (prev == null) return prev
+          const next = prev.sentences.map((s, i) => (i === index ? Object.assign({}, s, patch) : s))
+          return Object.assign({}, prev, { sentences: next })
+        })
+      }
+
+      const move = (index, delta) => {
+        setDraft((prev) => {
+          if (prev == null) return prev
+          const to = index + delta
+          if (to < 0 || to >= prev.sentences.length) return prev
+          const next = prev.sentences.slice()
+          const tmp = next[index]
+          next[index] = next[to]
+          next[to] = tmp
+          return Object.assign({}, prev, { sentences: next })
+        })
+      }
+
+      const removeAt = (index) => {
+        setDraft((prev) => {
+          if (prev == null || prev.sentences.length <= 1) return prev
+          return Object.assign({}, prev, { sentences: prev.sentences.filter((_s, i) => i !== index) })
+        })
+      }
+
+      const replaceAt = (index) => {
+        if (pickedCand == null) return
+        updateSentence(index, { jp: pickedCand.jp, ruby: pickedCand.ruby, cn: '', audio: '' })
+        setPicked(-1)
+      }
+
+      const appendPicked = () => {
+        if (pickedCand == null || draft == null) return
+        if (draft.sentences.length >= maxN) return
+        setDraft(Object.assign({}, draft, {
+          sentences: draft.sentences.concat([{
+            jp: pickedCand.jp, cn: '', ruby: pickedCand.ruby, audio: '',
+          }]),
+        }))
+        setPicked(-1)
+      }
+
+      const doJisho = async () => {
+        if (draft == null) return null
+        setPicked(-1)
+        const value = await call('sentence-jisho', 'sentence-jisho', {
+          noteIds: String(draft.noteId),
+          maxLen: maxLen.trim() === '' ? undefined : Number(maxLen),
+        }, 'sentence-jisho')
+        setJisho(value)
+        // **自动选句是默认**：列完候选就把「自动挑的那条」选中，用户直接点
+        // 「追加为新句」/「替换第 N 句」即可；手选只是可选项。
+        const auto = value && Number.isInteger(value.autoIndex) ? value.autoIndex : 0
+        const rows = value && Array.isArray(value.candidates) ? value.candidates : []
+        if (auto >= 1 && auto <= rows.length) setPicked(auto - 1)
+        return value
+      }
+
+      // 「自动挑一句」：没有候选就先抓，然后把自动挑的那条直接补进草稿（卡上已有
+      // 两句就换掉最后一句）。选句全自动，写库仍由「保存例句」那一下决定。
+      const autoPick = async () => {
+        if (draft == null) return
+        let list = jisho
+        if (list == null || !Array.isArray(list.candidates) || list.candidates.length === 0) {
+          list = await doJisho()
+          if (list == null) return
+        }
+        const auto = list && Number.isInteger(list.autoIndex) ? list.autoIndex : 0
+        const rows = list && Array.isArray(list.candidates) ? list.candidates : []
+        if (!(auto >= 1 && auto <= rows.length)) return
+        const cand = rows[auto - 1]
+        const sentences = withAutoSentence(draft.sentences, cand, maxN)
+        if (sentences == null) return
+        setDraft(Object.assign({}, draft, { sentences }))
+        setPicked(auto - 1)
+      }
+
+      const doSave = async (override) => {
+        // 既可当 onClick 直接调用（第一个参数是事件对象），也可由 autoPick 传入草稿。
+        const target = override != null && Array.isArray(override.sentences) ? override : draft
+        if (target == null) return
+        const rows = target.sentences.map((s) => ({
+          jp: s.jp, cn: s.cn, ruby: s.ruby, audio: s.audio,
+        }))
+        const missing = rows.some((s) => String(s.cn || '').trim() === '')
+        const value = await call('sentence-apply', 'sentence-apply', {
+          noteIds: String(target.noteId),
+          sentences: rows,
+          commit,
+          translateMissing: translate && missing,
+          // 缺译文时的翻译跟随面板共享的「本地模型」档位（与今日选词同一个下拉）。
+          ...llmArgsFrom(llmChoice),
+        }, 'sentence-apply')
+        if (value == null || value.ok !== true) return
+        if (commit && withAinote && rows.length === 2) {
+          await call('card-fix-ainote', 'card-fix', {
+            noteIds: [String(target.noteId)], field: 'ainote', commit: true,
+          }, 'card-fix-ainote')
+        }
+        // 写完回读一次：新句的音频名/振假名以库里真值为准。
+        if (commit) await loadCard(target.noteId)
+      }
+
+      const applyValue = results ? results['sentence-apply'] : null
+      const ainoteValue = results ? results['card-fix-ainote'] : null
+
       return h('section', { className: 'anki-card' },
-        tabbed ? null : h('h3', null, t('card.addExample.title')),
-        h('p', null, t('card.addExample.desc')),
+        tabbed ? null : h('h3', null, t('card.editExample.title')),
+        h('p', null, t('card.editExample.desc')),
         h('div', { className: 'anki-card-body' },
-          h('div', { className: 'anki-form-grid' },
-            h('div', { className: 'anki-wordrow' },
-              h('input', {
-                className: 'anki-input',
-                placeholder: t('card.addExample.words'),
-                value: words,
-                onChange: (event) => setWords(event.target.value),
-                onKeyDown: (event) => { if (event.key === 'Enter') doList() },
-              }),
-              h(CurrentWordButton, {
-                t, call, busy, scope: 'add-example', onWord: setWords,
-              }),
-            ),
+          h('div', { className: 'anki-wordrow' },
             h('input', {
               className: 'anki-input',
-              placeholder: t('card.addExample.noteIds'),
-              value: noteIds,
-              onChange: (event) => setNoteIds(event.target.value),
+              placeholder: t('card.editExample.wordInput'),
+              title: t('card.editExample.wordTip'),
+              value: wordText,
+              onChange: (event) => { setWordText(event.target.value); setLookup(null); setDraft(null) },
+              onKeyDown: (event) => { if (event.key === 'Enter') doLookup() },
+            }),
+            h(CurrentWordButton, {
+              t, call, busy, scope: 'edit-example', onWord: pickWord,
             }),
           ),
-          h('div', { className: 'anki-row' },
-            h('input', {
-              className: 'anki-input',
-              style: { width: '110px' },
-              placeholder: t('card.addExample.limit'),
-              value: limit,
-              inputMode: 'numeric',
-              onChange: (event) => setLimit(event.target.value),
-            }),
-            h('label', { className: 'anki-check' },
-              h('input', { type: 'checkbox', checked: commit, onChange: (event) => setCommit(event.target.checked) }),
-              t('card.addExample.commit'),
-            ),
-          ),
-          h(LlmModelSelect, { t, data: llmModels, value: llmChoice || '', onChange: setLlmChoice }),
-          // —— Jisho 候选例句选择区 ——
-          currentWordNote(t, results, 'add-example'),
-          h('div', { className: 'anki-section' },
-            h('div', { className: 'anki-row between' },
-              h('h5', null, t('card.addExample.candidates')),
-              h('button', {
-                type: 'button',
-                className: 'anki-btn',
-                disabled: anyRunning || words.trim() === '',
-                onClick: doList,
-              }, runningList ? t('common.working') : t('card.addExample.listJisho')),
-            ),
-            jishoList == null
-              ? null
-              : candidates.length === 0
-                ? h('div', { className: 'anki-meta' }, jishoList.note || t('card.addExample.none'))
-                : h('div', { className: 'anki-candlist' },
-                    h('div', { className: 'anki-result-sub' }, t('card.addExample.pickHint')),
-                    candidates.map(function (cand) {
-                      const selected = pickIndex === cand.index
-                      return h('div', {
-                        className: 'anki-cand' + (selected ? ' selected' : ''),
-                        key: 'jisho' + cand.index,
-                        onClick: function () { setPickIndex(selected ? null : cand.index) },
-                      },
-                        h('div', { className: 'anki-cand-head' },
-                          h('span', { className: 'anki-cand-index' }, String(cand.index)),
-                          h(Tag, { label: cand.source, value: cand.len + '字' }),
-                          cand.rubyOk === false ? h(Badge, { tone: 'warn' }, t('card.addExample.rubyWarn')) : null,
-                          selected ? h(Badge, { tone: 'green' }, '✓') : null),
-                        h('div', { className: 'anki-cand-sentence' }, cand.jp))
-                    }))
-          ),
-          h('div', { className: 'anki-row' },
+          currentWordNote(t, results, 'edit-example'),
+          h('div', { className: 'anki-fixactions' },
             h('button', {
               type: 'button',
               className: 'anki-btn',
-              disabled: anyRunning || (words.trim() === '' && noteIds.trim() === ''),
-              onClick: submit,
-            }, running ? t('common.working') : t('card.addExample.run') + (pickIndex ? '（#' + pickIndex + '）' : '')),
+              title: t('card.editExample.lookupTip'),
+              disabled: anyRunning || wordText.trim() === '',
+              onClick: doLookup,
+            }, runningLookup ? t('common.working') : t('card.editExample.lookup')),
+            h('label', { className: 'anki-check', title: t('card.editExample.commitTip') },
+              h('input', {
+                type: 'checkbox',
+                title: t('card.editExample.commitTip'),
+                checked: commit,
+                onChange: (event) => setCommit(event.target.checked),
+              }),
+              t('card.editExample.commit')),
+            h('label', { className: 'anki-check', title: t('card.editExample.ainoteTip') },
+              h('input', {
+                type: 'checkbox',
+                title: t('card.editExample.ainoteTip'),
+                checked: withAinote,
+                onChange: (event) => setWithAinote(event.target.checked),
+              }),
+              t('card.editExample.withAinote')),
+            h('label', { className: 'anki-check', title: t('card.editExample.translateTip') },
+              h('input', {
+                type: 'checkbox',
+                title: t('card.editExample.translateTip'),
+                checked: translate,
+                onChange: (event) => setTranslate(event.target.checked),
+              }),
+              t('card.editExample.translate')),
           ),
-          h(ResultBlock, { t, name: 'add-example', value: result }),
+          lookup != null && cards.length === 0
+            ? h('div', { className: 'anki-meta' }, lookup.note || lookup.error || t('card.editExample.none'))
+            : null,
+          needsPick
+            ? h('div', { className: 'anki-row' },
+                h('span', { className: 'anki-meta' }, t('card.editExample.cards') + '（' + cards.length + '）'),
+                h('select', {
+                  className: 'anki-select',
+                  value: String(safeIndex),
+                  onChange: (event) => setCardIndex(Number(event.target.value) || 0),
+                }, cards.map(function (cand, index) {
+                  return h('option', { key: 'ec' + index, value: String(index) },
+                    cand.noteId + ' · ' + (cand.word || '') + ' · ' +
+                    [cand.deckName, cand.modelName].filter(Boolean).join(' / ') + ' · ' +
+                    String(cand.sentence || '').slice(0, 40))
+                })),
+                h('button', {
+                  type: 'button',
+                  className: 'anki-btn',
+                  disabled: anyRunning || cards.length === 0,
+                  onClick: () => selectCard(safeIndex),
+                }, runningShow ? t('common.working') : t('card.editExample.loadCard')),
+              )
+            : null,
+          needsPick && draft == null
+            ? h('div', { className: 'anki-meta' }, t('card.editExample.pickCard'))
+            : null,
+          draft == null
+            ? null
+            : h('div', { className: 'anki-section' },
+                h('div', { className: 'anki-row between' },
+                  h('h5', null, t('card.editExample.sentences') + '（' + sentences.length + ' / ' + maxN + '）'),
+                  h('span', { className: 'anki-meta' },
+                    (draft.word || '') + (draft.reading ? '（' + draft.reading + '）' : '') + ' · ' + draft.noteId)),
+                h('div', { className: 'anki-sentlist' }, sentences.map(function (s, i) {
+                  return h('div', { className: 'anki-sentrow', key: 'sent' + i },
+                    h('div', { className: 'anki-senthead' },
+                      h('span', { className: 'anki-cand-index' }, String(i + 1)),
+                      h(Tag, {
+                        label: t('card.editExample.audio'),
+                        value: s.audio || t('card.editExample.noAudio'),
+                        dim: !s.audio,
+                      }),
+                      s.ruby
+                        ? h(Badge, { tone: 'green' }, 'ruby')
+                        : h(Badge, { tone: 'warn' }, t('card.editExample.noRuby')),
+                      h('span', { className: 'anki-spacer' }),
+                      h('button', {
+                        type: 'button',
+                        className: 'anki-btn',
+                        title: t('card.editExample.up'),
+                        disabled: anyRunning || i === 0,
+                        onClick: () => move(i, -1),
+                      }, '↑'),
+                      h('button', {
+                        type: 'button',
+                        className: 'anki-btn',
+                        title: t('card.editExample.down'),
+                        disabled: anyRunning || i === sentences.length - 1,
+                        onClick: () => move(i, 1),
+                      }, '↓'),
+                      h('button', {
+                        type: 'button',
+                        className: 'anki-btn',
+                        title: t('card.editExample.remove'),
+                        disabled: anyRunning || sentences.length <= 1,
+                        onClick: () => removeAt(i),
+                      }, '✕')),
+                    h('textarea', {
+                      className: 'anki-textarea',
+                      value: s.jp,
+                      // 手改原文就丢掉旧振假名与旧音频：句子文本变了，旧 mp3 不再是这句话。
+                      // 保存时由 ruby_engine 重渲染振假名、按新文本重新合成配音。
+                      onChange: (event) => updateSentence(i, {
+                        jp: event.target.value, ruby: '', audio: '',
+                      }),
+                    }),
+                    h('input', {
+                      className: 'anki-input',
+                      placeholder: t('card.editExample.cn'),
+                      value: s.cn,
+                      onChange: (event) => updateSentence(i, { cn: event.target.value }),
+                    }),
+                    s.cn === ''
+                      ? h('div', { className: 'anki-meta' }, t('card.editExample.pendingCn'))
+                      : null)
+                }))),
+          draft == null
+            ? null
+            : h('div', { className: 'anki-section' },
+                h('div', { className: 'anki-row between' },
+                  h('h5', null, t('card.editExample.jisho')),
+                  h('div', { className: 'anki-row' },
+                    h('input', {
+                      className: 'anki-input',
+                      style: { width: '92px' },
+                      placeholder: t('card.editExample.maxLen'),
+                      value: maxLen,
+                      inputMode: 'numeric',
+                      onChange: (event) => setMaxLen(event.target.value),
+                    }),
+                    h('button', {
+                      type: 'button',
+                      className: 'anki-btn',
+                      disabled: anyRunning,
+                      onClick: doJisho,
+                    }, runningJisho ? t('common.working') : t('card.editExample.listJisho')),
+                    h('button', {
+                      type: 'button',
+                      className: 'anki-btn',
+                      title: t('card.editExample.autoTip'),
+                      disabled: anyRunning,
+                      onClick: autoPick,
+                    }, runningJisho ? t('common.working') : t('card.editExample.autoPick')))),
+                jisho == null
+                  ? h('div', { className: 'anki-meta' }, t('card.editExample.jishoHint'))
+                  : candidates.length === 0
+                    ? h('div', { className: 'anki-meta' },
+                        jisho.reason || jisho.note || t('card.editExample.noJisho'))
+                    : h('div', { className: 'anki-candlist' },
+                        h('div', { className: 'anki-result-sub' },
+                          autoCand == null
+                            ? t('card.editExample.autoNone') + autoReasonText(t, jisho.autoReason)
+                            : t('card.editExample.pickHint') + '（' + t('card.editExample.autoHint')
+                              + autoCand.index + '）'),
+                        candidates.map(function (cand, index) {
+                          return h('div', {
+                            className: 'anki-cand' + (picked === index ? ' selected' : ''),
+                            key: 'jc' + index,
+                            onClick: () => setPicked(picked === index ? -1 : index),
+                          },
+                            h('div', { className: 'anki-cand-head' },
+                              h('span', { className: 'anki-cand-index' }, String(cand.index)),
+                              h(Tag, { label: cand.source, value: cand.len + '字' }),
+                              cand.index === autoIndex
+                                ? h(Badge, { tone: 'green' }, t('card.editExample.autoBadge'))
+                                : null,
+                              cand.rubyOk === false
+                                ? h(Badge, { tone: 'warn' }, t('card.editExample.rubyWarn'))
+                                : null,
+                              cand.hasTarget === false
+                                ? h(Badge, { tone: 'warn' }, t('card.editExample.noTarget'))
+                                : null),
+                            h('div', { className: 'anki-cand-sentence' }, cand.jp),
+                            cand.en ? h('div', { className: 'anki-meta' }, cand.en) : null)
+                        })),
+                pickedCand == null
+                  ? null
+                  : h('div', { className: 'anki-fixactions' },
+                      sentences.map(function (_s, i) {
+                        return h('button', {
+                          type: 'button',
+                          className: 'anki-btn',
+                          key: 'rep' + i,
+                          disabled: anyRunning,
+                          onClick: () => replaceAt(i),
+                        }, t('card.editExample.replace') + ' ' + (i + 1))
+                      }),
+                      h('button', {
+                        type: 'button',
+                        className: 'anki-btn',
+                        disabled: anyRunning || sentences.length >= maxN,
+                        title: sentences.length >= maxN ? t('card.editExample.full') : '',
+                        onClick: appendPicked,
+                      }, t('card.editExample.append')))),
+          draft == null
+            ? null
+            : h('div', { className: 'anki-fixactions' },
+                h('button', {
+                  type: 'button',
+                  className: 'anki-btn',
+                  title: t('card.editExample.saveTip'),
+                  disabled: anyRunning,
+                  onClick: doSave,
+                }, runningApply || runningAinote ? t('common.working') : t('card.editExample.save')),
+                h('span', { className: 'anki-meta' }, t('card.editExample.saveHint'))),
+          applyValue != null ? h(SentenceEditResult, { t, value: applyValue }) : null,
+          ainoteValue != null ? h(CardFixResult, { t, value: ainoteValue }) : null,
         ),
+      )
+    }
+
+    /**
+     * 修改例句 · 结果：写没写库、改了哪几个字段、每句最终的样子与音频，
+     * 脚本原始输出折叠在 details 里（与卡片修正的结果视图同一套排版）。
+     */
+    function SentenceEditResult(props) {
+      const { t, value } = props
+      if (value == null) return null
+      const r = value.result || null
+      const failed = value.ok === false || (value.exitCode != null && value.exitCode !== 0)
+      const bits = []
+      bits.push(failed ? t('card.editExample.failed')
+        : (value.commit === false ? t('result.dryRun') : t('result.committed')))
+      if (value.noteId) bits.push('noteId: ' + value.noteId)
+      if (Array.isArray(r && r.changed)) {
+        bits.push(t('card.editExample.changed') + ': ' +
+          (r.changed.length > 0 ? r.changed.join('、') : t('card.editExample.nop')))
+      }
+      if (value.verified) bits.push(t('card.editExample.verified'))
+      // 失败原因必须看得见：spec 被拒（result.error）、进程直接报错（value.error）
+      // 或 stdout 没 JSON 时最后一行 stderr（例如 argparse 的 usage 错误）。
+      const failDetail = failed
+        ? (value.error || (r && r.error) || value.parseError || lastOutputLine(value.output))
+        : ''
+      const rows = r && Array.isArray(r.sentences) ? r.sentences : []
+      return h('div', { className: 'anki-result' },
+        h('div', { className: 'anki-meta' }, bits.join(' · ')),
+        failed && failDetail
+          ? h('div', { className: 'anki-fail' }, failDetail)
+          : null,
+        rows.length === 0
+          ? h('div', { className: 'anki-meta' }, t('card.editExample.noValue'))
+          : h(ResultSection, { title: t('card.editExample.result') },
+              h('div', { className: 'anki-rows' }, rows.map(function (row, index) {
+                return h('div', { className: 'anki-fixprev', key: 'srow' + index },
+                  h('div', { className: 'anki-rowline' },
+                    h('b', null, String(row.index) + '. '),
+                    row.jp),
+                  h('div', { className: 'anki-meta' },
+                    (row.cn || '—') +
+                    (row.needTts ? ' · ' + t('card.editExample.tts') : '') +
+                    (row.translated ? ' · ' + t('card.editExample.translated') : '') +
+                    (row.audio ? ' · ' + row.audio : '')))
+              }))),
+        r && r.backup
+          ? h('div', { className: 'anki-meta' }, t('card.editExample.backup') + ': ' + r.backup)
+          : null,
+        value.output
+          ? h('details', null,
+              h('summary', null, t('card.editExample.output')),
+              h('pre', { className: 'anki-out' }, truncate(value.output, 6000)))
+          : null,
       )
     }
 
@@ -2432,6 +3238,475 @@ window.__ModuleLoader__.load({
           h(ReportResult, { t, value: view }),
         ),
       )
+    }
+
+    // ------------------------------------------------------------------
+    // 学习分析：去重词汇量 / 学习速度 / 留存 / 负荷 / 一键报告
+    // ------------------------------------------------------------------
+    function studyNum(value) {
+      return typeof value === 'number' && Number.isFinite(value)
+        ? value.toLocaleString()
+        : '—'
+    }
+
+    function studyFixed(value, digits) {
+      return typeof value === 'number' && Number.isFinite(value)
+        ? value.toFixed(digits == null ? 2 : digits)
+        : '—'
+    }
+
+    function studyPct(value) {
+      return typeof value === 'number' && Number.isFinite(value)
+        ? value.toFixed(2) + '%'
+        : '—'
+    }
+
+    function StudyTable(props) {
+      const head = Array.isArray(props.head) ? props.head : []
+      const rows = Array.isArray(props.rows) ? props.rows : []
+      return h('div', { className: 'anki-study-table-wrap' },
+        h('table', { className: 'anki-study-table' },
+          h('thead', null,
+            h('tr', null, head.map((cell, index) => h('th', {
+              key: index,
+              className: index === 0 ? '' : 'num',
+            }, cell)))),
+          h('tbody', null, rows.map((row, rowIndex) => h('tr', { key: rowIndex },
+            row.map((cell, cellIndex) => h('td', {
+              key: cellIndex,
+              className: cellIndex === 0 ? '' : 'num',
+            }, cell)))))))
+    }
+
+    function StudyBarRow(props) {
+      const total = Number(props.total)
+      const value = Number(props.value)
+      const ratio = Number.isFinite(total) && total > 0 && Number.isFinite(value) ? value / total : 0
+      return h('div', { className: 'anki-report-row' },
+        h('span', { className: 'anki-metric-label' }, props.label),
+        h('span', { className: 'anki-bar' },
+          h('i', { style: { width: barWidth(ratio) } })),
+        h('b', null, studyNum(value)))
+    }
+
+    function MiniBars(props) {
+      const items = Array.isArray(props.items) ? props.items : []
+      const max = items.reduce((acc, item) => Math.max(acc, Number(item.value) || 0), 0) || 1
+      return h('div', {
+        className: 'anki-minibars',
+        role: 'img',
+        'aria-label': props.label || '',
+      }, items.map((item, index) => h('div', {
+        key: index,
+        className: 'anki-minibar',
+        title: (item.label || '') + '：' + studyNum(item.value) + (props.unit ? ' ' + props.unit : ''),
+      }, h('i', {
+        style: { height: Math.max(2, Math.round((Number(item.value) || 0) / max * 100)) + '%' },
+      }))))
+    }
+
+    function LineChart(props) {
+      const values = Array.isArray(props.values)
+        ? props.values.filter((value) => typeof value === 'number' && Number.isFinite(value))
+        : []
+      if (values.length < 2) return null
+      const width = 600
+      const height = 100
+      const pad = 4
+      const min = Math.min.apply(null, values)
+      const max = Math.max.apply(null, values)
+      const span = max - min || 1
+      const points = values.map((value, index) => {
+        const x = pad + (index * (width - pad * 2)) / (values.length - 1)
+        const y = height - pad - ((value - min) / span) * (height - pad * 2)
+        return x.toFixed(1) + ',' + y.toFixed(1)
+      }).join(' ')
+      return h('div', { className: 'anki-study-chart' },
+        h('svg', {
+          viewBox: '0 0 ' + width + ' ' + height,
+          role: 'img',
+          'aria-label': props.label || '',
+        }, h('polyline', {
+          points: points,
+          fill: 'none',
+          stroke: 'var(--dsw-alias-brand-primary)',
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        })))
+    }
+
+    function StudyReportBlock(props) {
+      const { t, report } = props
+      if (report == null) {
+        return h('div', { className: 'anki-study-note' }, t('study.report.empty'))
+      }
+      if (report.ok !== true) {
+        return h('div', { className: 'anki-study-report' },
+          h('div', { className: 'anki-fail' }, t('study.report.failed')),
+          report.output ? h('pre', { className: 'anki-out' }, report.output) : null)
+      }
+      const artifacts = report.artifacts || {}
+      return h('div', { className: 'anki-study-report' },
+        h('div', { className: 'anki-meta' },
+          t('study.report.generated') + ' · ' + ((report.profile && report.profile.generated_at) || '—')),
+        artifacts.md
+          ? h('div', { className: 'anki-rowline' }, t('study.report.md') + '：', h('b', null, artifacts.md))
+          : null,
+        artifacts.json
+          ? h('div', { className: 'anki-rowline' }, t('study.report.json') + '：', h('b', null, artifacts.json))
+          : null,
+        report.markdown
+          ? h('details', { className: 'anki-report-raw' },
+            h('summary', null, t('study.report.preview')),
+            h('pre', { className: 'anki-out' }, report.markdown))
+          : null)
+    }
+
+    function StudyAnalysisResult(props) {
+      const { t, value } = props
+      if (value == null) {
+        return h('div', { className: 'anki-report-empty' },
+          h('div', null, t('study.empty')))
+      }
+      if (value.ok === false) {
+        return h('div', { className: 'anki-report' },
+          h('div', { className: 'anki-fail' }, t('study.failed')),
+          value.output ? h('pre', { className: 'anki-out' }, value.output) : null)
+      }
+      const p = value.profile
+      if (p == null || typeof p !== 'object') {
+        return h('div', { className: 'anki-report-empty' },
+          h('div', null, t('study.empty')))
+      }
+
+      const data = p.data || {}
+      const vocab = p.vocabulary || {}
+      const speed = p.speed || {}
+      const retention = p.retention || {}
+      const behavior = p.behavior || {}
+      const load = p.load || {}
+      const forecast = p.forecast || {}
+      const weak = p.weak || {}
+      const grammar = p.grammar || {}
+      const example = p.example_cards || {}
+      const quality = p.quality || {}
+      const windows = Array.isArray(speed.windows) ? speed.windows : []
+      const byWindow = {}
+      for (const item of windows) byWindow[item.id] = item
+      const daily = Array.isArray(speed.daily) ? speed.daily : []
+      const weekly = Array.isArray(speed.weekly) ? speed.weekly : []
+      const monthly = Array.isArray(speed.monthly) ? speed.monthly : []
+      const win30 = byWindow['30d'] || {}
+      const delta = speed.trend_30d == null ? null : speed.trend_30d.delta_pct
+      const trendText = delta == null
+        ? t('study.trendFlat')
+        : (delta > 0 ? '↑ ' : delta < 0 ? '↓ ' : '→ ') + Math.abs(delta).toFixed(1) + '%'
+
+      const kpis = [
+        { label: t('study.vocabHero'), value: studyNum(vocab.studied_words) },
+        { label: t('study.vocabAll'), value: studyNum(vocab.all_words) },
+        { label: t('study.vocabMature'), value: studyNum(vocab.mature_words) },
+        { label: t('report.totalReviews'), value: studyNum(retention.all && retention.all.reviews) },
+        { label: t('report.retention'), value: studyPct(retention.all && retention.all.rate) },
+        { label: t('study.col.perDay') + ' · 30d', value: studyFixed(win30.per_day) },
+        { label: t('study.currentStreak'), value: studyNum(behavior.current_streak) + ' ' + t('study.daysUnit') },
+        { label: t('study.dueToday'), value: studyNum(load.due_today) },
+      ].map((item) => h(Kpi, { key: item.label, label: item.label, value: item.value }))
+
+      const hero = h('div', { className: 'anki-study-hero' },
+        h('div', { className: 'anki-hero' },
+          h('strong', null, studyNum(vocab.studied_words)),
+          h('span', null, t('study.vocabHero'))),
+        h('div', { className: 'anki-study-hero-side' },
+          h('div', { className: 'anki-study-meta' },
+            t('study.vocabAll') + ' ' + studyNum(vocab.all_words) + ' · '
+            + t('study.vocabUnstudied') + ' ' + studyNum(vocab.unstudied_words) + ' · '
+            + t('study.vocabMature') + ' ' + studyNum(vocab.mature_words)),
+          h('div', { className: 'anki-report-split' },
+            h('i', {
+              className: 'mature',
+              style: { width: barWidth(vocab.all_words > 0 ? vocab.studied_words / vocab.all_words : 0) },
+            })),
+          h('div', { className: 'anki-report-meta' },
+            t('study.dataThrough') + ' ' + (data.data_through || '—') + ' · '
+            + t('study.generated') + ' ' + fmtTime(p.generated_at))))
+
+      const vocabSection = h(ResultSection, { title: t('study.section.vocab') },
+        h('div', { className: 'anki-study-note' },
+          t('study.notes') + ' ' + studyNum(vocab.notes_total) + ' → '
+          + studyNum(vocab.all_words) + ' ' + t('study.col.words') + '；' + t('study.dedupe')),
+        h('div', { className: 'anki-study-block' },
+          h('div', { className: 'anki-subhead' }, t('study.byDeck')),
+          h(StudyTable, {
+            head: [t('study.col.deck'), t('study.col.notes'), t('study.col.words'),
+              t('study.col.studied'), t('study.col.mature')],
+            rows: (vocab.by_deck || []).map((item) => [
+              item.deck, studyNum(item.notes), studyNum(item.words),
+              studyNum(item.studied_words), studyNum(item.mature_words)]),
+          })),
+        h('div', { className: 'anki-study-grid' },
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.byJiten')),
+            h(StudyTable, {
+              head: [t('study.col.band'), t('study.col.all'), t('study.col.studied'), t('study.col.mature')],
+              rows: (vocab.by_jiten_band || []).map((item) => [
+                item.band, studyNum(item.all), studyNum(item.studied), studyNum(item.mature)]),
+            })),
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.byJlpt')),
+            h(StudyTable, {
+              head: [t('study.col.level'), t('study.col.all'), t('study.col.studied'), t('study.col.mature')],
+              rows: (vocab.by_jlpt || []).map((item) => [
+                item.level, studyNum(item.all), studyNum(item.studied), studyNum(item.mature)]),
+            }))),
+        h('div', { className: 'anki-study-grid' },
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.byCore')),
+            h(StudyTable, {
+              head: [t('study.col.band'), t('study.col.all'), t('study.col.studied'), t('study.col.mature')],
+              rows: (vocab.by_core_band || []).map((item) => [
+                item.band, studyNum(item.all), studyNum(item.studied), studyNum(item.mature)]),
+            })),
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.maturityDepth')),
+            h(StudyTable, {
+              head: [t('study.interval'), t('study.col.studied')],
+              rows: (vocab.maturity_depth || []).map((item) => [item.band, studyNum(item.words)]),
+            }))))
+
+      const speedSection = h(ResultSection, { title: t('study.section.speed') },
+        h('div', { className: 'anki-study-note' },
+          t('study.trend') + '：' + trendText + ' · '
+          + t('study.col.new') + ' ' + studyNum(win30.new_words)),
+        h(StudyTable, {
+          head: [t('study.col.window'), t('study.col.new'), t('study.col.days'),
+            t('study.col.perDay'), t('study.col.perWeek'), t('study.col.perMonth')],
+          rows: windows.map((item) => [
+            t('study.window.d' + String(item.id).replace(/d$/, '')),
+            studyNum(item.new_words), studyNum(item.covered_days),
+            studyFixed(item.per_day), studyFixed(item.per_week), studyFixed(item.per_month)]),
+        }),
+        h('div', { className: 'anki-study-note' }, t('study.note.window')),
+        h('div', { className: 'anki-study-grid' },
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.weekly')),
+            h(MiniBars, {
+              label: t('study.weekly'),
+              items: weekly.slice(-24).map((item) => ({ label: item.week_start, value: item.new_words })),
+            }),
+            weekly.length > 0
+              ? h('div', { className: 'anki-study-note' },
+                weekly[0].week_start + ' → ' + weekly[weekly.length - 1].week_start)
+              : null),
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.monthly')),
+            h(MiniBars, {
+              label: t('study.monthly'),
+              items: monthly.slice(-12).map((item) => ({ label: item.month, value: item.new_words })),
+            }),
+            monthly.length > 0
+              ? h('div', { className: 'anki-study-note' },
+                monthly[0].month + ' → ' + monthly[monthly.length - 1].month)
+              : null)),
+        h('div', { className: 'anki-study-block' },
+          h('div', { className: 'anki-subhead' }, t('study.cumulative')),
+          h(LineChart, {
+            label: t('study.cumulative'),
+            values: daily.slice(-90).map((item) => item.cumulative),
+          }),
+          daily.length > 0
+            ? h('div', { className: 'anki-study-note' },
+              daily[0].date + ' → ' + daily[daily.length - 1].date)
+            : null))
+
+      const retentionSection = h(ResultSection, { title: t('study.section.retention') },
+        h(StudyTable, {
+          head: [t('study.col.window'), t('report.totalReviews'), 'Again', t('study.col.rate')],
+          rows: [
+            ['all', t('study.retentionAll')],
+            ['7d', t('study.retention7')],
+            ['30d', t('study.retention30')],
+            ['90d', t('study.retention90')],
+          ].map((entry) => {
+            const item = retention[entry[0]] || {}
+            return [entry[1], studyNum(item.reviews), studyNum(item.again), studyPct(item.rate)]
+          }),
+        }),
+        h('div', { className: 'anki-study-note' }, t('study.note.retention')),
+        h('div', { className: 'anki-report-split' },
+          h('i', {
+            className: 'mature',
+            style: { width: barWidth(vocab.studied_words > 0 ? vocab.mature_words / vocab.studied_words : 0) },
+          }),
+          h('i', {
+            className: 'young',
+            style: { width: barWidth(vocab.studied_words > 0 ? vocab.young_words / vocab.studied_words : 0) },
+          })),
+        h('div', { className: 'anki-report-legend' },
+          h('span', null, h('i', { style: { background: 'var(--dsw-alias-brand-primary)' } }),
+            t('study.mature') + ' ' + studyNum(vocab.mature_words)),
+          h('span', null, h('i', { style: { background: 'var(--dsw-alias-state-warn-primary)' } }),
+            t('study.young') + ' ' + studyNum(vocab.young_words))))
+
+      const behaviorSection = h(ResultSection, { title: t('study.section.behavior') },
+        h(StudyTable, {
+          head: [t('study.col.metric'), t('study.col.value')],
+          rows: [
+            [t('study.daysStudied'), studyNum(behavior.days_studied) + ' ' + t('study.daysUnit')],
+            [t('study.currentStreak'), studyNum(behavior.current_streak) + ' ' + t('study.daysUnit')],
+            [t('study.longestStreak'), studyNum(behavior.longest_streak) + ' ' + t('study.daysUnit')],
+            [t('study.reviewsPerDay'), studyFixed(behavior.reviews_per_day, 1)],
+            [t('study.minutesPerDay'), studyFixed(behavior.minutes_per_day, 1)],
+            [t('study.secondsPerReview'), studyFixed(behavior.seconds_per_review, 1)],
+          ],
+        }),
+        h('div', { className: 'anki-study-grid' },
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.hours')),
+            h(MiniBars, {
+              label: t('study.hours'),
+              unit: t('report.totalReviews'),
+              items: (behavior.hours || []).map((value, index) => ({ label: index + ':00', value })),
+            })),
+          h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.weekdays')),
+            h(MiniBars, {
+              label: t('study.weekdays'),
+              items: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((key, index) => ({
+                label: t('study.weekday.' + key),
+                value: (behavior.weekdays || [])[index],
+              })),
+            }))))
+
+      const loadSection = h(ResultSection, { title: t('study.section.load') },
+        h('div', { className: 'anki-kpis' },
+          h(Kpi, { key: 'due', label: t('study.dueToday'), value: studyNum(load.due_today) }),
+          h(Kpi, { key: 'overdue', label: t('study.overdue'), value: studyNum(load.overdue_7d) }),
+          h(Kpi, { key: 'learning', label: t('study.learning'), value: studyNum(load.learning) }),
+          h(Kpi, { key: 'new', label: t('study.newCards'), value: studyNum(load.new_cards) }),
+          h(Kpi, { key: 'nwords', label: t('study.newVocabWords'), value: studyNum(load.new_vocab_words) }),
+          h(Kpi, { key: 'ncards', label: t('study.newVocabCards'), value: studyNum(load.new_vocab_cards) })),
+        h('div', { className: 'anki-study-block' },
+          h('div', { className: 'anki-subhead' }, t('study.future')),
+          h(MiniBars, {
+            label: t('study.future'),
+            items: (load.future || []).map((item) => ({ label: item.date, value: item.n })),
+          })),
+        h('StudyTable', {
+          head: [t('study.col.metric'), t('study.col.value')],
+          rows: [
+            [t('study.futureTotal'), studyNum(load.future_total)],
+            [t('study.clearBacklog'), forecast.clear_backlog_days == null
+              ? '—'
+              : studyNum(forecast.clear_backlog_days) + ' ' + t('study.daysUnit')],
+            [t('study.milestone'), forecast.next_milestone == null
+              ? '—'
+              : studyNum(forecast.next_milestone) + '（' + t('study.wordsUnit') + '）'],
+            [t('study.eta'), forecast.milestone_eta_date == null
+              ? '—'
+              : forecast.milestone_eta_date + ' · ' + studyNum(forecast.milestone_eta_days)
+                + ' ' + t('study.daysUnit')],
+          ],
+        }),
+        h('div', { className: 'anki-study-note' }, t('study.note.load')))
+
+      const weakSection = h(ResultSection, { title: t('study.section.weak') },
+        (weak.decks || []).length === 0
+          ? h('div', { className: 'anki-study-note' }, t('study.noData'))
+          : h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.weakDecks')),
+            h(StudyTable, {
+              head: [t('study.col.deck'), t('study.col.reviews'), t('study.col.rate')],
+              rows: weak.decks.map((item) => [
+                item.deck, studyNum(item.reviews), studyPct(item.rate)]),
+            })),
+        (weak.leech_words || []).length === 0
+          ? h('div', { className: 'anki-study-note' }, t('study.leechEmpty'))
+          : h('div', { className: 'anki-study-block' },
+            h('div', { className: 'anki-subhead' }, t('study.leech')),
+            h(StudyTable, {
+              head: [t('study.col.word'), t('study.col.reading'), t('study.col.lapses'),
+                t('study.col.deck'), t('study.col.mature')],
+              rows: weak.leech_words.map((item) => [
+                item.word, item.reading || '—', studyNum(item.lapses), item.deck,
+                item.mature ? t('study.mature') : t('study.young')]),
+            })))
+
+      const grammarSection = h(ResultSection, { title: t('study.section.grammar') },
+        h('div', { className: 'anki-study-note' },
+          t('study.grammarPoints') + ' ' + studyNum(grammar.points_total)
+          + ' / ' + t('study.col.studied') + ' ' + studyNum(grammar.points_studied)
+          + ' · ' + t('study.exampleCards') + ' ' + studyNum(example.total)
+          + ' / ' + t('study.col.studied') + ' ' + studyNum(example.studied)),
+        h(StudyTable, {
+          head: [t('study.col.level'), t('study.col.all'), t('study.col.studied')],
+          rows: (grammar.by_level || []).map((item) => [
+            item.level, studyNum(item.total), studyNum(item.studied)]),
+        }))
+
+      const qualitySection = h(ResultSection, { title: t('study.section.quality') },
+        h('div', { className: 'anki-study-note' }, t('study.qualityNote')),
+        h(StudyTable, {
+          head: [t('study.col.model'), t('study.col.notes'), t('study.col.missingReading'),
+            t('study.col.missingMeaning'), t('study.col.missingExample'),
+            t('study.col.missingAudio'), t('study.col.missingAinote'), t('study.col.missingJiten')],
+          rows: (quality.by_model || []).map((item) => [
+            item.model, studyNum(item.notes), studyNum(item.missing_reading),
+            studyNum(item.missing_meaning), studyNum(item.missing_example),
+            studyNum(item.missing_audio), studyNum(item.missing_note), studyNum(item.missing_jiten)]),
+        }))
+
+      return h('div', { className: 'anki-study-result' },
+        hero,
+        kpis.length === 0 ? null : h('div', { className: 'anki-kpis' }, kpis),
+        vocabSection,
+        speedSection,
+        retentionSection,
+        behaviorSection,
+        loadSection,
+        weakSection,
+        grammarSection,
+        qualitySection)
+    }
+
+    function StudyAnalysisCard(props) {
+      const { t, call, busy, value, reportValue } = props
+      const running = busy === 'study-profile'
+      const reporting = busy === 'study-report-file'
+      const disabled = busy !== ''
+      const profile = value && value.profile ? value.profile : null
+      const status = value == null
+        ? ''
+        : value.ok === false
+          ? t('study.failed')
+          : t('study.dataThrough') + ' ' + ((profile && profile.data && profile.data.data_through) || '—')
+
+      return h('section', { className: 'anki-card' },
+        h('div', { className: 'anki-row between' },
+          h('h3', null, t('study.title')),
+          status === '' ? null : h('div', { className: 'anki-meta' }, status)),
+        h('p', null, t('study.sub')),
+        h('div', { className: 'anki-card-body' },
+          h('div', { className: 'anki-row' },
+            h('button', {
+              type: 'button',
+              className: 'anki-btn',
+              disabled,
+              title: t('study.refreshTip'),
+              onClick: () => call('study-profile', 'study-profile', { force: true }),
+            }, running ? t('common.working') : t('study.refresh')),
+            h('button', {
+              type: 'button',
+              className: 'anki-btn',
+              disabled,
+              title: t('study.report.runTip'),
+              onClick: () => call('study-report-file', 'study-report-file', {}),
+            }, reporting ? t('common.working') : t('study.report.run'))),
+          running && value == null ? h('div', { className: 'anki-meta' }, t('study.loading')) : null,
+          h(StudyAnalysisResult, { t, value }),
+          h(ResultSection, { title: t('study.section.report') },
+            h(StudyReportBlock, { t, report: reportValue }))))
     }
 
     function WordAudioCard(props) {
@@ -3123,6 +4398,24 @@ window.__ModuleLoader__.load({
               setReportSnapshot(value)
             }
             rpc('status', {}).then((next) => setSnapshot(next)).catch(() => {})
+          } else if (method === 'study-report-file') {
+            // 生成报告时 Host 会顺带把本次 profile 返回；同步到 stats 视图，
+            // 避免页面数字和刚写出的报告不一致。
+            if (value != null && value.profile != null) {
+              const merged = Object.assign({}, resultsRef.current, {
+                'study-profile': {
+                  ok: value.ok !== false,
+                  root: value.root,
+                  profile: value.profile,
+                  exitCode: value.exitCode,
+                  timedOut: value.timedOut,
+                  durationMs: value.durationMs,
+                  output: value.ok === false ? value.output : '',
+                },
+              })
+              resultsRef.current = merged
+              publishResults(merged)
+            }
           }
           return value
         } catch (cause) {
@@ -3132,6 +4425,14 @@ window.__ModuleLoader__.load({
           setBusy('')
         }
       }
+
+      // 学习分析要复制一份 live 收藏，别在面板打开时就算；切到 tab 且没有缓存才拉一次。
+      React.useEffect(() => {
+        if (activeTab !== 'study-report') return
+        if (resultsRef.current['study-profile'] != null) return
+        if (busy !== '') return
+        void call('study-profile', 'study-profile', {})
+      }, [activeTab, busy])
 
       const anki = snapshot && snapshot.anki ? snapshot.anki : null
       const doctor = snapshot && snapshot.doctor ? snapshot.doctor : null
@@ -3154,16 +4455,13 @@ window.__ModuleLoader__.load({
         ? h('div', { className: 'anki-meta' }, t('panel.loading'))
         : h('div', null,
           h(TabBar, { t, active: activeTab, onChange: changeTab }),
-          panel('add-example', h(AddExampleCard, {
+          panel('edit-example', h(EditExampleCard, {
             t,
             call,
             busy,
-            result: results['add-example'],
             results,
             tabbed: true,
-            llmModels,
             llmChoice,
-            setLlmChoice,
           })),
           panel('today-new', h(TodayNewCard, {
             t,
@@ -3183,15 +4481,25 @@ window.__ModuleLoader__.load({
             result: results['vocab-cover'],
             tabbed: true,
           })),
-          panel('study-report', h(ReportCard, {
-            t,
-            call,
-            busy,
-            result: results['study-report'],
-            reportSnapshot,
-            snapshot,
-            tabbed: true,
-          })),
+          panel('study-report', h('div', { className: 'anki-study-tab' },
+            h(StudyAnalysisCard, {
+              t,
+              call,
+              busy,
+              value: results['study-profile'],
+              reportValue: results['study-report-file'],
+            }),
+            h('div', { className: 'anki-study-block' },
+              h('div', { className: 'anki-subhead' }, t('card.report.title')),
+              h(ReportCard, {
+                t,
+                call,
+                busy,
+                result: results['study-report'],
+                reportSnapshot,
+                snapshot,
+                tabbed: true,
+              })))),
           panel('card-fix', h(CardFixCard, {
             t,
             call,
@@ -3301,16 +4609,23 @@ window.__ModuleLoader__.load({
         SeasonNewResult: SeasonNewResult,
         CoverResult: CoverResult,
         ReportResult: ReportResult,
+        StudyAnalysisResult: StudyAnalysisResult,
+        StudyAnalysisCard: StudyAnalysisCard,
         StatusCorner: StatusCorner,
         TabBar: TabBar,
         WordAudioCard: WordAudioCard,
-        AddExampleCard: AddExampleCard,
+        EditExampleCard: EditExampleCard,
+        SentenceEditResult: SentenceEditResult,
         CurrentWordButton: CurrentWordButton,
         CardFixCard: CardFixCard,
         FieldFixCard: FieldFixCard,
         CardFixResult: CardFixResult,
         LlmModelSelect: LlmModelSelect,
         PANEL_CACHE: PANEL_CACHE,
+        // 纯函数：渲染测试直接验「自动挑一句」与失败原因的文案。
+        withAutoSentence: withAutoSentence,
+        autoReasonText: autoReasonText,
+        lastOutputLine: lastOutputLine,
       },
     }
   },

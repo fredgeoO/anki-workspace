@@ -6,7 +6,7 @@
 // workspace's own `cli.py` / `anki_api.py` entry points remain the only path
 // to the collection, exactly as AGENTS.md requires.
 
-import { access, readFile, readdir, stat } from 'node:fs/promises'
+import { access, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import {
   basename,
   join,
@@ -22,6 +22,8 @@ const DEFAULT_TIMEOUT_MS = 120_000
 const MAX_CAPTURE_BYTES = 8 * 1024 * 1024
 /** Do not inline a monthly report larger than this into the panel payload. */
 const MAX_REPORT_BYTES = 2 * 1024 * 1024
+/** 学习分析要复制一份 live 收藏；面板开关/刷新时别重复跑，给 5 分钟缓存。 */
+const STUDY_TTL_MS = 5 * 60_000
 
 /** Directory listing cap for the panel's path picker (read-only preview). */
 export const MAX_BROWSE_ENTRIES = 500
@@ -88,6 +90,12 @@ export function tail(text, max = 6000) {
   const s = String(text ?? '')
   if (s.length <= max) return s
   return '…(前文省略)\n' + s.slice(s.length - max)
+}
+
+/** 最后一行非空输出：失败时给面板一句可读的原因（argparse 的 usage 错误就在这）。 */
+export function lastLine(text) {
+  const lines = String(text ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  return lines.length === 0 ? '' : lines[lines.length - 1]
 }
 
 /**
@@ -509,7 +517,8 @@ export function buildAddExampleCalls(selector, commit, llmArgs, opts = {}) {
   if (llm.model !== '') modelFlags.push('--model', llm.model)
   if (llm.profile !== '') modelFlags.push('--profile', llm.profile)
   // Jisho 选句旗标**只属于 gen**（tts/apply 的 argparse 没有这些参数，塞进去会报错）：
-  // --jisho-pick N 用第 N 条候选（1 起，编号与 --list-jisho 一致），--list-jisho 只列候选清单，
+  // --jisho-pick N 用第 N 条候选（1 起，编号与 --list-jisho 一致；手动选择强制生效，
+  // 绕过自动筛选、只有越界才报错），--list-jisho 只列候选清单，
   // --jisho-max-len N 只保留去空白后 ≤N 字的候选（仍受 6 字下限约束）。
   const genJishoFlags = []
   if (Number.isInteger(opts.jishoPick) && opts.jishoPick > 0) genJishoFlags.push('--jisho-pick', String(opts.jishoPick))
@@ -537,6 +546,8 @@ export function buildTodayNewArgs(args) {
   const argv = ['code/cli.py', 'today-new', input, '--json']
   if (Number.isInteger(args.n) && args.n > 0) argv.push('--n', String(args.n))
   // 本地模型覆盖（面板/工具点名的档位）：直接走脚本自己的 --model / --profile。
+  // 默认（都为空）不注入：today_new_words 的 rank_gate/sense_gate 跟随路由器当下
+  // 在服务的模型（/props）；点名了才偏离，且精排与义项核验共用这一份。
   const llm = normalizeLlmChoice(args)
   if (llm.model !== '') argv.push('--model', llm.model)
   if (llm.profile !== '') argv.push('--profile', llm.profile)
@@ -621,6 +632,67 @@ export function buildCardFixArgv(ids, field, commit, outPath) {
       '--only', 'html', '--out', outPath, '--overwrite']
   if (commit === true) argv.push('--commit')
   return argv
+}
+
+// ---------------------------------------------------------------------------
+// 修改例句（sentence edit）：替换 / 新增 / 排序 / 删除一张卡上的例句
+// ---------------------------------------------------------------------------
+
+/** 本卡型最多两句：AINote 只有 ①/② 两段，Python 侧同样拒绝第 3 句。 */
+export const SENTENCE_EDIT_MAX = 2
+
+export function buildSentenceShowArgv(noteId) {
+  return ['code/execution/sentence_edit.py', 'show', '--note-id', String(noteId), '--json']
+}
+
+/** Jisho 候选：真实语料，只读；`maxLen` 收窄句长，`refresh` 忽略按卡缓存。 */
+export function buildSentenceJishoArgv(noteId, opts = {}) {
+  const argv = ['code/execution/sentence_edit.py', 'jisho', '--note-id', String(noteId), '--json']
+  if (Number.isInteger(opts.maxLen) && opts.maxLen > 0) argv.push('--max-len', String(opts.maxLen))
+  if (opts.refresh === true) argv.push('--refresh-jisho')
+  return argv
+}
+
+/**
+ * 写库：默认真写（commit !== false 时由调用方传 true），`--translate-missing` 可先补译文。
+ *
+ * `--note-id` 是 `apply` 的**必填**参数（spec 里的 note_id 只用来对账）：
+ * 2026-11-22 面板保存恒失败的根因就是这里漏了它 —— Python 侧 argparse 直接
+ * 退出码 2（`error: the following arguments are required: --note-id`），
+ * 面板只看得到「失败 · noteId」。noteId 必须是第一个参数，别再省。
+ */
+export function buildSentenceApplyArgv(noteId, specRelPath, commit, opts = {}) {
+  const argv = ['code/execution/sentence_edit.py', 'apply',
+    '--note-id', String(noteId), '--spec', specRelPath, '--json']
+  if (commit === true) argv.push('--commit')
+  if (opts.translateMissing === true) argv.push('--translate-missing')
+  return argv
+}
+
+/**
+ * 面板/工具传来的句子数组 → `sentence_edit.py apply --spec` 的 spec（纯函数，可离线测）。
+ *
+ * 只保留 `jp` / `cn`（以及非空的 `ruby` / `audio`）；空句子直接丢掉。**顺序就是卡上
+ * 显示顺序**，所以调序由调用方决定。一句都不剩或超过上限（2 句）直接报错：Python
+ * 侧也会拒，但这里先拦能少起一个进程。
+ */
+export function buildSentenceSpec(noteId, sentences, limit = SENTENCE_EDIT_MAX) {
+  const rows = Array.isArray(sentences) ? sentences : []
+  const clean = []
+  for (const row of rows) {
+    if (row == null || typeof row !== 'object') continue
+    const jp = String(row.jp ?? '').trim()
+    if (jp === '') continue
+    const item = { jp, cn: String(row.cn ?? '').trim() }
+    const ruby = String(row.ruby ?? '').trim()
+    const audio = String(row.audio ?? '').trim()
+    if (ruby !== '') item.ruby = ruby
+    if (audio !== '') item.audio = audio
+    clean.push(item)
+  }
+  if (clean.length === 0) return { error: '至少要有一条例句' }
+  if (clean.length > limit) return { error: `本卡型最多 ${limit} 句（AINote 只有 ①② 两段）` }
+  return { spec: { note_id: Number(noteId), sentences: clean } }
 }
 
 /**
@@ -711,6 +783,8 @@ export function createRuntime(ctx, config = {}) {
   const defaultLlm = normalizeLlmChoice({ llmModel: config.llmModel, llmProfile: config.llmProfile })
 
   let cache = null
+  // 学习分析：{ at, value }；只在显式刷新 / TTL 过期 / 生成报告后更新。
+  let studyCache = null
   let refreshing = null
   let lastRefresh = 0
   let resolvedPython = null
@@ -791,7 +865,8 @@ export function createRuntime(ctx, config = {}) {
       PYTHONUTF8: '1',
     }
     // 兜底档位（Config llmModel/llmProfile）：走 llm_client.py 的 env 查找链，
-    // 对所有子命令生效；单次调用注入的 --model/--profile 旗标优先级更高。
+    // 对卡片类子命令生效；单次调用注入的 --model/--profile 旗标优先级更高。
+    // today-new 不走这里：它由 buildTodayNewArgs 直接注入旗标（避免 env 与旗标两套口径）。
     const llm = normalizeLlmChoice(opts.llm)
     if (llm.model !== '') env.DSH_LOCAL_LLM_MODEL = llm.model
     if (llm.profile !== '') env.DSH_LOCAL_LLM_PROFILE = llm.profile
@@ -1101,7 +1176,7 @@ export function createRuntime(ctx, config = {}) {
       return [
         '<anki-workspace>',
         '状态：首次检测中，稍后可调用 anki_status / anki_doctor 获取实时结果。',
-        '工具：anki_status、anki_doctor、anki_add_example、anki_today_new、anki_vocab_cover、anki_study_report。',
+        '工具：anki_status、anki_doctor、anki_add_example、anki_edit_example、anki_card_fix、anki_today_new、anki_vocab_cover、anki_study_report。',
         '</anki-workspace>',
       ].join('\n')
     }
@@ -1119,7 +1194,7 @@ export function createRuntime(ctx, config = {}) {
       `AnkiConnect：${ankiLine}`,
       `doctor：${doctorLine}`,
       `检测时间：${cache.refreshedAt ?? '?'}`,
-      '工具：anki_status、anki_doctor、anki_add_example、anki_today_new、anki_vocab_cover、anki_study_report。',
+      '工具：anki_status、anki_doctor、anki_add_example、anki_edit_example、anki_card_fix、anki_today_new、anki_vocab_cover、anki_study_report。',
       ...(defaultLlm.model || defaultLlm.profile
         ? [`本地模型默认：${defaultLlm.profile ? `profile=${defaultLlm.profile}` : ''}${defaultLlm.profile && defaultLlm.model ? ' + ' : ''}${defaultLlm.model ? `model=${defaultLlm.model}` : ''}（写库类工具可单次用 llmModel/llmProfile 覆盖）`]
         : []),
@@ -1362,6 +1437,86 @@ export function createRuntime(ctx, config = {}) {
     return { ...(await readMonthlyReport(root, month)), root }
   }
 
+  /**
+   * 学习分析（只读）：`cli.py study stats --json`。
+   * 5 分钟 TTL 缓存；`args.force === true` 时绕过（面板「刷新数据」）。
+   */
+  async function studyProfile(args, agent, signal) {
+    const root = await resolveRoot(agent)
+    const force = args?.force === true
+    if (!force && studyCache !== null && Date.now() - studyCache.at < STUDY_TTL_MS) {
+      return { ...studyCache.value, cached: true }
+    }
+    const target = Number.isInteger(args?.target) && args.target > 0 ? args.target : null
+    const argv = ['code/cli.py', 'study', 'stats', '--json']
+    if (target !== null) argv.push('--target', String(target))
+    const r = await run(root, argv, { timeoutMs: 120_000, signal })
+    const parsed = extractJson(r.stdout)
+    const ok = r.exitCode === 0 && parsed !== null
+    const value = {
+      ok,
+      root,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      target,
+      profile: parsed,
+      output: ok ? '' : tail(combineOutput(r.stdout, r.stderr), 8000),
+    }
+    if (ok) studyCache = { at: Date.now(), value }
+    return value
+  }
+
+  /**
+   * 一键学习分析报告（只读 Anki；只写 output/reports/study/ 的 md+json）。
+   * `cli.py study report --json` 返回 profile + artifacts；Host 再把 Markdown 读回给面板预览。
+   */
+  async function studyReportFile(args, agent, signal) {
+    const root = await resolveRoot(agent)
+    const target = Number.isInteger(args?.target) && args.target > 0 ? args.target : null
+    const argv = ['code/cli.py', 'study', 'report', '--json']
+    if (target !== null) argv.push('--target', String(target))
+    const r = await run(root, argv, { timeoutMs: 120_000, signal })
+    const parsed = extractJson(r.stdout)
+    const profile = parsed?.profile ?? null
+    const ok = r.exitCode === 0 && parsed !== null && parsed.ok !== false
+    const artifacts = parsed?.artifacts ?? profile?.artifacts ?? null
+    const reportPath = artifacts?.md ?? null
+    let markdown = ''
+    let markdownTooLarge = false
+    if (ok && reportPath !== null) {
+      try {
+        const abs = join(root, reportPath)
+        const st = await stat(abs)
+        if (st.size <= MAX_REPORT_BYTES) markdown = await readFile(abs, 'utf8')
+        else markdownTooLarge = true
+      } catch {
+        // 报告已生成但读不回：保留路径，预览留空。
+      }
+    }
+    const value = {
+      ok,
+      root,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      target,
+      profile,
+      artifacts,
+      reportPath,
+      markdown,
+      markdownTooLarge,
+      output: ok ? '' : tail(combineOutput(r.stdout, r.stderr), 8000),
+    }
+    if (ok && profile !== null) {
+      studyCache = {
+        at: Date.now(),
+        value: { ok: true, root, profile, exitCode: 0, timedOut: false, durationMs: r.durationMs, output: '' },
+      }
+    }
+    return value
+  }
+
   async function browse(args, agent) {
     const root = await resolveRoot(agent)
     return listWorkspaceDirectory(root, args?.path)
@@ -1563,6 +1718,119 @@ export function createRuntime(ctx, config = {}) {
     }
   }
 
+  /**
+   * 修改例句 · 读卡（只读）：`sentence_edit.py show --json`。
+   * 返回卡上现有的每一条例句（jp / 振假名 / 译文 / 音频）与上限。
+   */
+  async function sentenceShow(args, agent, signal) {
+    const ids = normalizeNoteIds(args?.noteIds ?? args?.noteId)
+    if (ids.length === 0) return { ok: false, error: '需要 noteId' }
+    const root = await resolveRoot(agent)
+    const r = await run(root, buildSentenceShowArgv(ids[0]), { timeoutMs: 2 * 60_000, signal })
+    const parsed = extractJson(r.stdout)
+    return {
+      ok: r.exitCode === 0 && parsed !== null,
+      root,
+      noteId: ids[0],
+      result: parsed,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      parseError: parsed === null && r.exitCode === 0 ? '输出里没有可解析的 JSON' : null,
+      output: tail(combineOutput(r.stdout, r.stderr), 4000),
+    }
+  }
+
+  /**
+   * 修改例句 · Jisho 候选（只读）：`sentence_edit.py jisho`。与「补第二句」共用同一份
+   * 按卡缓存（`data/core6000/jisho/<noteId>.json`），一张卡只抓一页、尊重 crawl-delay；
+   * `refresh` 才重抓。返回每条的 ruby / 出处 / 是否含目标词 / 与第一句的相似度。
+   */
+  async function sentenceJisho(args, agent, signal) {
+    const ids = normalizeNoteIds(args?.noteIds ?? args?.noteId)
+    if (ids.length === 0) return { ok: false, error: '需要 noteId' }
+    const root = await resolveRoot(agent)
+    const opts = {}
+    if (Number.isInteger(args?.maxLen) && args.maxLen > 0) opts.maxLen = args.maxLen
+    if (args?.refresh === true) opts.refresh = true
+    const r = await run(root, buildSentenceJishoArgv(ids[0], opts), { timeoutMs: 10 * 60_000, signal })
+    const parsed = extractJson(r.stdout)
+    const candidates = Array.isArray(parsed?.candidates) ? parsed.candidates : []
+    return {
+      ok: r.exitCode === 0 && parsed !== null,
+      root,
+      noteId: ids[0],
+      candidates,
+      reason: parsed?.reason ?? '',
+      // 自动挑选的结果（1 起；0 = 没有一条合格）：面板据此预选中，让「手选」只是可选项。
+      autoIndex: Number.isInteger(parsed?.autoIndex) ? parsed.autoIndex : 0,
+      autoReason: parsed?.autoReason ?? '',
+      result: parsed,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      parseError: parsed === null && r.exitCode === 0 ? '输出里没有可解析的 JSON' : null,
+      output: tail(combineOutput(r.stdout, r.stderr), 6000),
+      note: candidates.length === 0
+        ? '没有可用的 Jisho 候选（该词可能查不到例句，或过滤后为空）。'
+        : `${candidates.length} 条候选；自动挑的是第 ${parsed?.autoIndex || '-'} 条`
+          + '（面板会预选中它，直接点「追加为新句」/「替换第 N 句」即可，手选只是可选项）。',
+    }
+  }
+
+  /**
+   * 修改例句 · 写库：把编辑后的句子数组交给 `sentence_edit.py apply`。
+   *
+   * 只写 `Sentence` / `Sentence HTML` / `Sentence Translation` / `Sentence Audio`；
+   * 没改的句子逐字保留（Python 侧按「句子文本相同」继承原文块、旧振假名、旧音频），
+   * 新句换「noteId + 文本哈希」的音频名并按需合成。AINote **不在这里写**：
+   * 两句卡要重写 ①② 讲解请紧接着调 `anki_card_fix(field='ainote')`。
+   * 默认真写（commit !== false）；`commit=false` 演练（不合成音频、不写库）。
+   */
+  async function sentenceApply(args, agent, signal) {
+    const ids = normalizeNoteIds(args?.noteIds ?? args?.noteId)
+    if (ids.length === 0) return { ok: false, error: '需要 noteId' }
+    const built = buildSentenceSpec(ids[0], args?.sentences)
+    if (built.error !== undefined) return { ok: false, error: built.error }
+    const root = await resolveRoot(agent)
+    const outRel = `temp/sentence_edit_${Date.now()}.json`
+    await writeFile(join(root, outRel), `${JSON.stringify(built.spec, null, 1)}\n`, 'utf8')
+    const commit = args?.commit !== false
+    const argv = buildSentenceApplyArgv(ids[0], outRel, commit, {
+      translateMissing: args?.translateMissing === true,
+    })
+    const r = await run(root, argv, {
+      timeoutMs: 20 * 60_000,
+      signal,
+      llm: mergeLlm(defaultLlm, args),
+    })
+    const parsed = extractJson(r.stdout)
+    const ok = r.exitCode === 0 && parsed !== null && parsed.ok !== false
+    // 失败原因：spec 被拒（parsed.error）或进程直接报错（stdout 没有 JSON，
+    // 例如 argparse 的 usage 错误）。面板拿它显示红字，不再只给一个「失败」。
+    const failure = parsed === null ? lastLine(r.stderr) : String(parsed?.error ?? '')
+    return {
+      ok,
+      root,
+      noteId: ids[0],
+      commit,
+      specPath: outRel,
+      error: ok ? undefined : (failure || undefined),
+      result: parsed,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      verified: commit && ok && parsed?.nop !== true,
+      parseError: parsed === null && r.exitCode === 0 ? '输出里没有可解析的 JSON' : null,
+      output: tail(parsed === null ? combineOutput(r.stdout, r.stderr) : r.stderr, 8000),
+      note: commit
+        ? (ok
+          ? (parsed?.nop === true ? '没有变化：四个字段都没动。' : '已真写四个句字段并回读；AINote 需另跑卡片修正（field=ainote）。')
+          : '写库失败，看 output 定位（不合格的 spec 一个字段都不会写）。')
+        : '演练（commit=false）：没有写库、也没有合成音频。',
+    }
+  }
+
   async function wordAudio(args, agent, signal) {
     const word = typeof args?.word === 'string' ? args.word.trim() : ''
     if (word === '') {
@@ -1723,6 +1991,8 @@ export function createRuntime(ctx, config = {}) {
     seasonNew,
     vocabCover,
     studyReport,
+    studyProfile,
+    studyReportFile,
     reportData,
     browse,
     currentWord,
@@ -1730,6 +2000,9 @@ export function createRuntime(ctx, config = {}) {
     wordAudio,
     cardLookup,
     cardFix,
+    sentenceShow,
+    sentenceJisho,
+    sentenceApply,
     monthlyReportInfo,
     readMonthlyReport,
   }

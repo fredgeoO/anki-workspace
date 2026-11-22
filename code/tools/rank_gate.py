@@ -56,11 +56,14 @@ CACHE_PATH = os.path.join(WSP.DATA, 'daily_new', 'rank_cache.json')
 RUBRIC = 'v2'                # 改提示词必须改这个版本号（缓存键的一部分）
 EX_LIMIT = 40                # 每条候选带给模型的例句长度上限
 TEXT_LIMIT = 14000           # 单集台词喂给模型的字数上限（约 1 万 token）
-# 默认模型/档位：**128K 的 IQ3_S**。理由：本地端点一次只安稳服务一个模型，选一个
-# 128K 档位既够装「整集台词 + 全部候选」，又不会因为要 256K 而把端点从别的任务
-# 里切出来重载。用 `--model` / `$env:DSH_TODAY_RANK_MODEL` 可临时换。
-DEFAULT_MODEL = os.environ.get('DSH_TODAY_RANK_MODEL') or 'qwen3.8-flash-next-iq3_s'
-DEFAULT_CTX = int(os.environ.get('DSH_TODAY_RANK_CTX') or 131072)
+# 默认模型：**路由器当下在服务的那个**（只认 /props 的 model_alias，见
+# local_llm.apply_pin）。端点一次只安稳服务一个模型，精排跟着它走：换模型就换判断
+# 口径（缓存键里带 model，不会拿旧模型的名单充数），也不去切/重载别的模型。
+# 只有「人明确点名」才偏离（优先级从高到低）：
+#   调用方 cfg['model'] / cfg['profile']（CLI --model / --profile，含面板下拉）
+#   > $env:DSH_TODAY_RANK_MODEL / _CTX（旧口径的钉死入口，留作 A/B 复现）
+#   > $env:DSH_LOCAL_LLM_MODEL / _PROFILE（全局档位）。
+# 显式档位不再被 /props 覆盖（与 local_llm.pin_active、llm_client 2026-11-14 同口径）。
 SYSTEM = (
     '你是日语学习教练，负责给一位看动画学日语的中级学习者挑「今天最该学的词」。'
     '只能从给出的候选表里挑，不要补充候选表以外的词。'
@@ -96,21 +99,111 @@ why 不超过 18 个汉字，写「为什么值得学」，不要复述词义。
 # ============================================================================
 # 输入 / 缓存
 # ============================================================================
-def load_cfg(cfg=None):
-    """配置 → 精排要用的配置：默认钉在 128K 的 IQ3_S 上。
+def _window_for(cfg, model):
+    """端点 /v1/models 里该模型的窗口（拿不到 None；只给显式点名的模型对 ctx）。"""
+    import local_llm as LLM
+    try:
+        for m in (LLM.list_models(cfg) or {}).get('data') or []:
+            if m.get('id') == model:
+                return LLM.model_window(m)
+    except Exception:        # noqa: BLE001  查不到窗口不影响精排
+        return None
+    return None
 
-    钉默认值是刻意的：本地端点一次只安稳服务一个模型，跟着端点当前模型走会让
-    「今天用的模型」每天不同、缓存也失效；而 256K 档位要换载模型，会打断别的任务。
+
+def _load_config_unpinned(LLM, profile=None):
+    """`LLM.load_config` 但**不**让 pin_active 抢先对齐到 /props。
+
+    人点名的 model/profile 一律以显式为谁（与 llm_client 2026-11-14 同口径）；
+    这里临时关掉共享的 pin 开关，免得多探一次端点、还打出「沿用端点当前模型」
+    这种与调用方意图相反的日志。调用结束立即恢复原值。
+    """
+    old = os.environ.get('DSH_LOCAL_LLM_PIN')
+    os.environ['DSH_LOCAL_LLM_PIN'] = '0'
+    try:
+        return LLM.load_config(profile=profile)
+    finally:
+        if old is None:
+            os.environ.pop('DSH_LOCAL_LLM_PIN', None)
+        else:
+            os.environ['DSH_LOCAL_LLM_PIN'] = old
+
+
+def load_cfg(cfg=None):
+    """配置 → 精排要用的配置：默认用**路由器当下在服务的模型**，不钉具体 id。
+
+    默认（什么点名都没有）：问端点 `/props` 的 `model_alias`，model 与窗口一起对齐到
+    事实（`local_llm.apply_pin`）。端点一次只安稳服务一个模型，跟着它走就行；缓存键
+    里带 model，换模型自然会重新问，不会拿旧判断充数。
+
+    只有「人明确点名」才偏离（优先级从高到低）：
+      * 调用方显式 ``cfg['model']`` / ``cfg['profile']``（``--model`` / ``--profile``，
+        或上层已经解析好、带 ``_model_pinned`` 的 cfg）；
+      * ``$env:DSH_LOCAL_LLM_MODEL`` / ``$env:DSH_LOCAL_LLM_PROFILE``（全局档位）；
+      * ``$env:DSH_TODAY_RANK_MODEL`` / ``$env:DSH_TODAY_RANK_CTX``（旧口径的钉死入口，
+        留作 A/B 复现）。
+    点名时不跟 `/props` 对齐（显式 model / profile 一律以显式为谁，与
+    `local_llm.pin_active`、`llm_client` 2026-11-14 同口径）：profile 用该档的
+    model / 端点 / 窗口；只点名 model 时窗口从 `/v1/models` 查。
+    显式关掉跟随（`$env:DSH_LOCAL_LLM_PIN=0`）→ 保持配置里声明的 model。
+
+    路由器报不出自己是谁（没有 `/props` / 探不到）→ 保持配置声明的 model 并打警告
+    （`apply_pin` 的事）；真发不出去时由调用方退回公式排序，不在这里硬猜。
     """
     import local_llm as LLM
 
-    cfg = dict(cfg or LLM.load_config())
-    if not cfg.get('_model_pinned'):
-        cfg['model'] = DEFAULT_MODEL
-        cfg['ctx'] = DEFAULT_CTX
-        cfg['max_input_tokens'] = DEFAULT_CTX
-    cfg['_model_pinned'] = True      # 定过就不许下游再改
-    return cfg
+    given = dict(cfg or {})
+    pin_off = (os.environ.get('DSH_LOCAL_LLM_PIN') or '').strip().lower() \
+        in ('0', 'false', 'no', 'off')
+    model = (given.get('model')
+             or (os.environ.get('DSH_TODAY_RANK_MODEL') or '').strip()
+             or os.environ.get('DSH_LOCAL_LLM_MODEL')
+             or '').strip()
+    profile = (given.get('profile')
+               or os.environ.get('DSH_LOCAL_LLM_PROFILE')
+               or '').strip()
+    if model == '' and profile == '' and given.get('_model_pinned'):
+        return given             # 上层已经定好，别重复探测
+    if given.get('_model_pinned') and given.get('model') and given.get('ctx'):
+        return given             # 上层已点名且配置完整（含 --model），别再探一次端点
+
+    if model or profile:
+        out = dict(given)
+        out.update(_load_config_unpinned(LLM, profile or None))
+        item = {}
+        if profile:
+            known = out.get('profiles') or {}
+            if out.get('_profile') != profile:
+                raise ValueError(
+                    '没有名为 %r 的本地模型档位（local-llm.json profiles：%s）。'
+                    % (profile, '、'.join(sorted(known)) or '（无）'))
+            item = known.get(profile) or {}
+            # 档位里写了 model/窗口就用它：load_config 之后可能被 pin_active 对齐成
+            # 端点当前模型——那是卡片类任务的口径，不是「人点名档位」的口径。
+            # 空档位（如 ninfer: {}）= 跟随端点当前模型，下面照常走 /props。
+            if item.get('model'):
+                out['model'] = item['model']
+            for key in ('ctx', 'max_input_tokens'):
+                if item.get(key):
+                    out[key] = int(item[key])
+        if model:
+            out['model'] = model
+            win = int(given.get('ctx')
+                      or os.environ.get('DSH_TODAY_RANK_CTX') or 0) \
+                or _window_for(out, model)
+            if win:
+                out['ctx'] = int(win)
+                out['max_input_tokens'] = int(win)
+        elif profile and not item.get('model') and not pin_off:
+            LLM.apply_pin(out)    # 空档位：没有可钉的 id，退回「跟随端点当前模型」
+        out['_model_pinned'] = True
+        return out
+
+    out = LLM.load_config()
+    if not out.get('_pinned_model') and not pin_off:
+        LLM.apply_pin(out)       # 配置没写 pin_active 也照跟：精排自己的默认口径
+    out['_model_pinned'] = True
+    return out
 
 
 def to_inputs(items, limit=EX_LIMIT):
@@ -324,20 +417,22 @@ def main(argv=None):
     ap.add_argument('--no-cache', action='store_true')
     ap.add_argument('--season', action='store_true',
                     help='给单集时扩到同目录整季（默认只筛这一集）')
-    ap.add_argument('--model', help='临时换模型（如 qwen3.8-flash-next-iq3_s-32k）')
+    ap.add_argument('--model', help='临时换模型（默认=路由器当前在服务的模型；'
+                                    '如 qwen3.8-flash-next-ud_iq3_xxs-256k）')
+    ap.add_argument('--profile', help='临时换成 local-llm.json 里的某个档位')
     ap.add_argument('--ctx', type=int, help='上下文档位，配合 --model')
     ap.add_argument('--workers', type=int, help='并行集数（默认取配置的 concurrency）')
     ap.add_argument('--out', help='把有序名单写成 JSON（A/B 对比用）')
     a = ap.parse_args(argv)
 
-    import local_llm as LLM
     import today_new_words as TN
     import subtitle_new_words as SW
 
-    cfg = load_cfg()
-    if a.model:
-        cfg['model'] = a.model
-        cfg['_model_pinned'] = True
+    over = {'model': a.model, 'profile': a.profile, 'ctx': a.ctx}
+    if a.model or a.profile:
+        cfg = load_cfg(over)
+    else:
+        cfg = load_cfg()
         if a.ctx:
             cfg['ctx'] = int(a.ctx)
             cfg['max_input_tokens'] = int(a.ctx)

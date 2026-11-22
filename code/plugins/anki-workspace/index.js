@@ -1,6 +1,6 @@
 // Host half of @local/anki-workspace.
 //
-// Registers seven agent tools, one compact dynamic prompt context, and the
+// Registers thirteen agent tools, one compact dynamic prompt context, and the
 // JSON-RPC route the Web panel uses. All operations live in
 // `lib/core.js`; both callers share them.
 
@@ -74,10 +74,10 @@ function renderJishoList(value) {
   if (value?.words) lines.push(`词：${value.words}`)
   const cands = Array.isArray(value?.candidates) ? value.candidates : []
   if (cands.length > 0) {
-    lines.push(`共 ${cands.length} 条候选（编号与 --list-jisho / anki_add_example 的 jishoPick 一致）：`)
+    lines.push(`共 ${cands.length} 条候选（编号按卡：同一编号在不同 noteId 上可能是不同句子；jishoPick 请配 noteIds 用）：`)
     for (const c of cands) {
       const flag = c.rubyOk === false ? ' ⚠️振假名不合格' : ''
-      lines.push(`- ${c.index}. [${c.len}字 ｜ ${c.source}]${flag} ${c.jp}`)
+      lines.push(`- ${c.index}. [${c.word}（${c.noteId}）｜${c.len}字 ｜ ${c.source}]${flag} ${c.jp}`)
     }
   } else {
     lines.push('没有列出任何 Jisho 候选。')
@@ -96,8 +96,12 @@ function renderTodayNew(value) {
   const r = value?.result
   if (r !== null && r !== undefined) {
     const c = r.counts ?? {}
+    const rank = r.ranking ?? {}
+    const rankLine = rank.by === 'llm'
+      ? `LLM 精排（${rank.model ? `模型 ${rank.model}；` : ''}${rank.calls ?? '?'} 次调用 / ${rank.secs ?? '?'} 秒）`
+      : '公式兜底'
     lines.push(`来源：${r.source ?? '?'}${r.window ? `；窗口 ${r.window.episodes ?? '?'} 集` : ''}`)
-    lines.push(`候选 ${c.candidates ?? '?'} 个 → 入选 ${c.picked ?? '?'} 个词 / ${c.notes ?? '?'} 张笔记；排序：${r.ranking?.by === 'llm' ? `LLM 精排（${r.ranking?.calls ?? '?'} 次调用 / ${r.ranking?.secs ?? '?'} 秒）` : '公式兜底'}`)
+    lines.push(`候选 ${c.candidates ?? '?'} 个 → 入选 ${c.picked ?? '?'} 个词 / ${c.notes ?? '?'} 张笔记；排序：${rankLine}`)
     const picked = Array.isArray(r.picked) ? r.picked : []
     if (picked.length > 0) {
       lines.push('入选：')
@@ -243,6 +247,47 @@ function renderReport(value) {
   return textBlock(lines.join('\n'))
 }
 
+function renderStudyProfile(value) {
+  const lines = []
+  if (value?.ok !== true) {
+    lines.push('学习分析：失败')
+    if (value?.timedOut === true) lines.push('状态：超时')
+    if (value?.exitCode !== null && value?.exitCode !== undefined) lines.push(`exit：${value.exitCode}`)
+    if (value?.output) lines.push('', tail(value.output, 4000))
+    return textBlock(lines.join('\n'))
+  }
+  const p = value.profile ?? {}
+  const d = p.data ?? {}
+  const v = p.vocabulary ?? {}
+  const s = p.speed ?? {}
+  const r = p.retention ?? {}
+  const l = p.load ?? {}
+  const f = p.forecast ?? {}
+  const windows = Array.isArray(s.windows) ? s.windows : []
+  const byId = Object.fromEntries(windows.map((item) => [item.id, item]))
+  const fmt = (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString() : '—')
+  const rate = (n) => (typeof n === 'number' && Number.isFinite(n) ? `${n.toFixed(2)}%` : '—')
+  const perDay = (id) => (byId[id]?.per_day == null ? '—' : byId[id].per_day.toFixed(2))
+
+  lines.push(`学习分析：成功（数据截至 ${d.data_through ?? '—'}）`)
+  lines.push(`词汇：已学去重 ${fmt(v.studied_words)} / 卡组总词库 ${fmt(v.all_words)}`
+    + `（未学 ${fmt(v.unstudied_words)}，成熟 ${fmt(v.mature_words)}，重复词形 ${fmt(v.duplicate_words)}）`)
+  lines.push(`速度：近 30 天 ${fmt(byId['30d']?.new_words)} 词（${perDay('30d')}/天）`
+    + ` · 近 7 天 ${fmt(byId['7d']?.new_words)} 词（${perDay('7d')}/天）`)
+  lines.push(`留存：全期 ${rate(r.all?.rate)} · 30 天 ${rate(r['30d']?.rate)}`)
+  lines.push(`负荷：今日到期 ${fmt(l.due_today)} · 词汇新词积压 ${fmt(l.new_vocab_words)}`
+    + ` · 按近 30 天清空约 ${fmt(f.clear_backlog_days)} 天`)
+  if (f.next_milestone != null) {
+    lines.push(`里程碑：${fmt(f.next_milestone)}（还差 ${fmt(f.remaining_to_milestone)} 词，`
+      + `约 ${fmt(f.milestone_eta_days)} 天，${f.milestone_eta_date ?? '—'}）`)
+  }
+  const artifacts = value.artifacts ?? p.artifacts ?? {}
+  if (artifacts.md) lines.push(`报告：${artifacts.md}`)
+  if (artifacts.json) lines.push(`JSON：${artifacts.json}`)
+  if (value.output) lines.push('', tail(value.output, 3000))
+  return textBlock(lines.join('\n'))
+}
+
 function renderWordAudio(value) {
   const lines = []
   if (value?.phase === 'plan') {
@@ -272,6 +317,52 @@ function renderWordAudio(value) {
   if (value.verified) lines.push('回读校验通过：字段非空、媒体文件在库。')
   if (value.note) lines.push(value.note)
   if (value.output) lines.push('', tail(value.output, 4000))
+  return textBlock(lines.join('\n'))
+}
+
+function renderEditExample(value) {
+  const lines = [
+    `修改例句：${value?.ok === true ? '成功' : '失败'}（${value?.commit === false ? '演练，未写库' : '默认真写'}）`,
+  ]
+  if (value?.root) lines.push(`工作区：${value.root}`)
+  if (value?.noteId) lines.push(`noteId：${value.noteId}`)
+  if (value?.timedOut === true) lines.push('状态：超时')
+  if (value?.exitCode !== undefined) lines.push(`exit：${value.exitCode}`)
+  if (value?.verified) lines.push('回读校验通过')
+  if (value?.error) lines.push(`错误：${value.error}`)
+  const r = value?.result
+  if (r !== null && r !== undefined) {
+    if (Array.isArray(r.changed)) {
+      lines.push(`改动字段：${r.changed.length > 0 ? r.changed.join('、') : '无（nop）'}`)
+    }
+    for (const s of Array.isArray(r.sentences) ? r.sentences : []) {
+      const flags = []
+      if (s.needTts) flags.push('需重新配音')
+      if (s.translated) flags.push('模型翻译')
+      lines.push(`- ${s.index}. ${s.jp}`)
+      lines.push(`   译文：${s.cn || '—'}${flags.length ? ` ｜ ${flags.join(' ｜ ')}` : ''}`)
+    }
+    if (Array.isArray(r.audio?.made) && r.audio.made.length > 0) {
+      lines.push(`新配音：${r.audio.made.join('、')}`)
+    }
+    if (r.backup) lines.push(`备份：${r.backup}`)
+  }
+  // Jisho 候选（jisho 动作）：把「自动挑的那条」标出来——手选只是可选项。
+  if (Array.isArray(value?.candidates)) {
+    const auto = Number.isInteger(value.autoIndex) ? value.autoIndex : 0
+    lines.push(`Jisho 候选 ${value.candidates.length} 条${auto > 0
+      ? `（自动挑第 ${auto} 条，可直接用它）`
+      : `（没有能自动挑的：${value.autoReason || '—'}）`}`)
+    for (const c of value.candidates.slice(0, 20)) {
+      const flags = []
+      if (c.index === auto) flags.push('自动')
+      if (c.rubyOk === false) flags.push('振假名不合格')
+      if (c.hasTarget === false) flags.push('不含目标词')
+      lines.push(`- ${c.index}. [${c.len}字 ｜ ${c.source}] ${c.jp}${flags.length ? ` ｜ ${flags.join(' ｜ ')}` : ''}`)
+    }
+  }
+  if (value?.note) lines.push('', value.note)
+  if (value?.output) lines.push('', tail(value.output, 4000))
   return textBlock(lines.join('\n'))
 }
 
@@ -373,7 +464,7 @@ function makeTools(runtime) {
           limit: { type: 'integer', description: '最多处理几张卡' },
           llmModel: { type: 'string', description: '本次用端点上的哪个模型 id（覆盖插件默认；空=默认）。档位见 anki_llm_models' },
           llmProfile: { type: 'string', description: '本次用 local-llm.json 里哪个 profile（ninfer/strata…）；换端点走这个而不是 llmModel' },
-          jishoPick: { type: 'integer', description: '用第 N 条 Jisho 候选（1 起，编号与 --list-jisho 列出的一致）；手动选择优先：不再被「与第一句太像」拦下，振假名/含目标词仍校验；已有产出若用的是别的句子会重新生成；越界或不合格明确报错、不退回自动挑选。省略=自动挑选' },
+          jishoPick: { type: 'integer', description: '用第 N 条 Jisho 候选（1 起，编号与 --list-jisho 列出的一致）；手动选择**强制生效**：绕过「与第一句太像」/含目标词/长度/振假名等自动筛选，闸门 1/2 也不再拦；已有产出若用的是别的句子会重新生成。某张卡没有第 N 条时跳过该卡（不换别的句子）。**编号按卡计**：按 words 选会命中同读音的多张卡，请先 anki_jisho_list 拿 noteId，再用 noteIds 锁定那张卡，不要拿 words + jishoPick 跑多张卡。省略=自动挑选' },
           listJisho: { type: 'boolean', description: '只列出选中卡的 Jisho 候选清单（编号/字数/来源/句子），不调模型不写库；配合 jishoPick 使用：先 list 看编号，再 pick 指定' },
           jishoMaxLen: { type: 'integer', description: '只保留去空白后不超过 N 字的 Jisho 候选（如 20 = 只要短句）；影响 --list-jisho 清单与选句范围，仍受 6 字下限约束' },
           commit: { type: 'boolean', description: '默认真写（省略=true）；显式 false 才演练不写库' },
@@ -387,7 +478,7 @@ function makeTools(runtime) {
     },
     {
       name: 'anki_jisho_list',
-      description: '列出某个词（core6000 ＋ 素材生词两个卡组自动查找）的 Jisho 候选例句清单：编号、字数、来源（Tatoeba/Jreibun）、句子原文。只读，不调模型不写库；配合 anki_add_example 的 jishoPick 使用——先 list 看编号，再 pick 指定某条来覆写卡片资料。',
+      description: '列出某个词（core6000 ＋ 素材生词两个卡组自动查找）的 Jisho 候选例句清单：编号、字数、来源（Tatoeba/Jreibun）、句子原文、所属 noteId。只读，不调模型不写库；配合 anki_add_example 的 jishoPick 使用——先 list 看编号和 noteId，再用 noteIds（不是 words）+ jishoPick 锁定那张卡。',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -417,8 +508,8 @@ function makeTools(runtime) {
           noLlmRank: { type: 'boolean', description: '关掉 LLM 精排，退回公式排序' },
           noSenseCheck: { type: 'boolean', description: '跳过义项核验（离线快跑）' },
           noSenseRepair: { type: 'boolean', description: '义项核验被剔的词不自动修卡（通常与 noSenseCheck 一起用）' },
-          llmModel: { type: 'string', description: '本次 LLM 精排用端点上的哪个模型 id（覆盖插件默认；空=默认）。档位见 anki_llm_models' },
-          llmProfile: { type: 'string', description: '本次用 local-llm.json 里哪个 profile（ninfer/strata…）；换端点走这个而不是 llmModel' },
+          llmModel: { type: 'string', description: '钉住本次精排/义项核验用的模型 id；空=跟随路由器当下在服务的模型（/props）。档位见 anki_llm_models' },
+          llmProfile: { type: 'string', description: '本次用 local-llm.json 里哪个 profile（ninfer/strata…），用该档的 model/端点；空=跟随路由器' },
           commit: { type: 'boolean', description: '默认真写（省略=true）；显式 false 才演练不改标签' },
         },
       },
@@ -490,6 +581,27 @@ function makeTools(runtime) {
       execute: (args, exec) => runtime.studyReport(args, exec.agent, exec.signal),
     },
     {
+      name: 'anki_study_analysis',
+      description: '学习分析（只读 Anki）：去重词汇量、最近 1/7/14/30/90/180/365 天新增词速度、留存、'
+        + '成熟度、学习行为、到期负荷与一键 Markdown+JSON 报告。action=stats 只算不写文件（默认）；'
+        + 'action=report 写 output/reports/study/。不写卡片、不改调度列。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          action: { type: 'string', enum: ['stats', 'report'], description: 'stats=只算（默认）；report=写报告文件' },
+          target: { type: 'integer', description: '词汇里程碑（默认自动取下一个 3k/4k/…）' },
+        },
+      },
+      output: { schema: OUT_SCHEMA, render: (_a, v) => renderStudyProfile(v) },
+      timeoutMs: 5 * 60_000,
+      isConcurrencySafe: () => false,
+      presentCall: readCall('Analyze study profile'),
+      execute: (args, exec) => (args?.action === 'report'
+        ? runtime.studyReportFile(args, exec.agent, exec.signal)
+        : runtime.studyProfile(args, exec.agent, exec.signal)),
+    },
+    {
       name: 'anki_word_audio',
       description: '给一个单词的素材生词卡挂 / 修 Word Audio（edge-TTS ja-JP-NanamiNeural 读 Transliteration 假名）。phase=plan（默认）列出该词所有候选卡及其音频现状；phase=apply + noteIds 真写指定卡的 Word Audio（默认真写，commit=false 才演练）。同词多卡时由调用方先 plan 再选 noteId。Sentence Audio 已有原声则保留不动。',
       parameters: {
@@ -533,6 +645,55 @@ function makeTools(runtime) {
       isConcurrencySafe: () => false,
       presentCall: execCall('Regenerate card field (AINote ①② / HTML)'),
       execute: (args, exec) => runtime.cardFix(args, exec.agent, exec.signal),
+    },
+    {
+      name: 'anki_edit_example',
+      description: '修改一张卡的例句（替换 / 新增 / 删除 / 调整显示顺序），连带更新 Sentence HTML（振假名）、'
+        + 'Sentence Translation、Sentence Audio（配音）。action=show 读卡上现有例句与音频；action=jisho 列 Jisho '
+        + '真实语料候选（Tatoeba / Jreibun，只读、不调模型；返回里的 autoIndex 是自动挑选会用的那条，'
+        + '与 core6000 gen 同一份规则——手选只是可选项）；action=apply 按 sentences 数组写回（顺序就是卡上显示顺序，'
+        + '没改的句子逐字保留、新句按需重新配音）。缺中文译文的句子可加 translateMissing=true 由本地模型翻译。'
+        + '默认真写（写前备份、写后回读）；commit=false 才演练。本卡型最多两句。'
+        + 'AINote 不在这里写：两句卡接着调 anki_card_fix(field="ainote") 重写 ①② 讲解。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['noteIds'],
+        properties: {
+          noteIds: { type: 'string', description: '卡片的 noteId（一次一张卡）' },
+          action: { type: 'string', enum: ['show', 'jisho', 'apply'], description: 'show=读现有例句（默认）；jisho=列 Jisho 候选；apply=写回' },
+          sentences: {
+            type: 'array',
+            description: 'apply 必填：按显示顺序的句子数组（最多两句）。jp 必填；cn 是中文译文；ruby/audio 省略则按句子文本继承卡上原值。',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                jp: { type: 'string', description: '日语句子原文（Jisho 候选请逐字使用，不要改写）' },
+                cn: { type: 'string', description: '中文译文' },
+                ruby: { type: 'string', description: '可选：带 <ruby> 的句子 HTML（Jisho 候选自带）' },
+                audio: { type: 'string', description: '可选：沿用卡上已有的音频文件名' },
+              },
+              required: ['jp'],
+            },
+          },
+          maxLen: { type: 'integer', description: 'jisho：只留去空白后 ≤N 字的候选' },
+          refreshJisho: { type: 'boolean', description: 'jisho：忽略按卡缓存，重新抓一页 Jisho' },
+          translateMissing: { type: 'boolean', description: 'apply：缺 cn 的句子先用本地模型翻译' },
+          commit: { type: 'boolean', description: '默认真写（省略=true）；显式 false 才演练（不合成音频、不写库）' },
+          llmModel: { type: 'string', description: 'translateMissing 用的模型 id（覆盖插件默认）' },
+          llmProfile: { type: 'string', description: 'translateMissing 用的 local-llm.json profile' },
+        },
+      },
+      output: { schema: OUT_SCHEMA, render: (_a, v) => renderEditExample(v) },
+      timeoutMs: 30 * 60_000,
+      isConcurrencySafe: () => false,
+      presentCall: execCall('Edit card example sentences'),
+      execute: (args, exec) => {
+        if (args?.action === 'jisho') return runtime.sentenceJisho(args, exec.agent, exec.signal)
+        if (args?.action === 'apply') return runtime.sentenceApply(args, exec.agent, exec.signal)
+        return runtime.sentenceShow(args, exec.agent, exec.signal)
+      },
     },
     {
       name: 'anki_llm_models',
@@ -662,6 +823,12 @@ function createApiHandler(runtime) {
         case 'study-report':
           value = await runtime.studyReport(args, undefined, undefined)
           break
+        case 'study-profile':
+          value = await runtime.studyProfile(args, undefined, undefined)
+          break
+        case 'study-report-file':
+          value = await runtime.studyReportFile(args, undefined, undefined)
+          break
         case 'report':
           value = await runtime.reportData(args?.month, undefined)
           break
@@ -673,6 +840,15 @@ function createApiHandler(runtime) {
           break
         case 'card-fix':
           value = await runtime.cardFix(args, undefined, undefined)
+          break
+        case 'sentence-show':
+          value = await runtime.sentenceShow(args, undefined, undefined)
+          break
+        case 'sentence-jisho':
+          value = await runtime.sentenceJisho(args, undefined, undefined)
+          break
+        case 'sentence-apply':
+          value = await runtime.sentenceApply(args, undefined, undefined)
           break
         case 'llm-models':
           value = await runtime.llmModels(undefined)

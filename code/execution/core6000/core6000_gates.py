@@ -141,8 +141,14 @@ def target_word_warnings(card, entry):
     return out
 
 
-def gate_gen(card, entry, scopes=None, require_ruby=True):
+def gate_gen(card, entry, scopes=None, require_ruby=True, manual_sentence=False):
     """闸门 1-5（契约 §6）。返回 (问题列表, 警告列表)。
+
+    ``manual_sentence=True``：新句是用户 ``--jisho-pick N`` **点名**的 Jisho 候选。
+    手动选句具有强制性——闸门 1/2（含目标词 / 长度 / 与第一句不同）和新句的振假名
+    闸门 3/4 都是**自动挑选**时的筛子，不再用来否定人的选择；`new_sentence` /
+    `new_sentence_ruby` 已由 ``pin_sentence_source`` 钉成 Jisho 原值。句①的闸门 5、
+    已有两条例句的 5b、以及 ② 讲解各字段是否齐（否则渲染出空板块）仍然照查。
 
     注意闸门 1/2 只对**模型造的新句**有意义：原卡已有两条例句时，`new_sentence` 只是
     把卡上第二句原样重复（用来对齐振假名与 ② 讲解），那一句是卡里的既有数据
@@ -163,7 +169,7 @@ def gate_gen(card, entry, scopes=None, require_ruby=True):
     jp = plain(entry['new_sentence'])
     ruby = entry['new_sentence_ruby']
     n_chars = RE_WS.sub('', jp)
-    if card['n_sent'] == 1:
+    if card['n_sent'] == 1 and not manual_sentence:
         # 1 目标词必须出现
         if not any(f in jp for f in target_forms(card)):
             p.append('闸门1：新句里没有目标词「%s」' % card['word'])
@@ -172,7 +178,7 @@ def gate_gen(card, entry, scopes=None, require_ruby=True):
             p.append('闸门2：新句长度 %d 字（要求 %d–%d）' % (len(n_chars), SENT_MIN, SENT_MAX))
         if card['sentences'] and flatten(jp) == flatten(card['sentences'][0]['jp']):
             p.append('闸门2：新句与第一句完全相同')
-    else:
+    elif card['n_sent'] > 1:
         # 已有两条例句：new_sentence 必须原样用卡上第二句（缺它的振假名时是硬要求）
         want = card['sentences'][1]['jp']
         if flatten(jp) != flatten(want):
@@ -183,11 +189,12 @@ def gate_gen(card, entry, scopes=None, require_ruby=True):
                 warn.append('sentence2_mismatch：② 讲的和卡上第二句不是同一句'
                             '（卡上第二句「%s」）' % one_line(want, 40))
     if require_ruby:
-        # 3/4 ruby 一致性
-        if not ruby:
-            p.append('闸门3：new_sentence_ruby 是空的')
-        else:
-            p.extend(_CE().check_sentence_ruby(jp, ruby, 'new_sentence_ruby'))
+        # 3/4 ruby 一致性（手动点名的句子交给用户拍板，不再拿缺注音/写法不符拦住）
+        if not manual_sentence:
+            if not ruby:
+                p.append('闸门3：new_sentence_ruby 是空的')
+            else:
+                p.extend(_CE().check_sentence_ruby(jp, ruby, 'new_sentence_ruby'))
         # 5 句①振假名（需要时）
         if card['need_ruby1'] and card['sentences']:
             s1 = card['sentences'][0]['jp']

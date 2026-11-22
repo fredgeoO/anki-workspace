@@ -36,6 +36,11 @@ sys.path.insert(0, os.path.join(_HERE, '..', 'common'))
 import paths as WSP          # noqa: E402  工作区路径唯一来源
 import textio                # noqa: E402  UTF-8 stdio 唯一入口
 import anki_api as AK        # noqa: E402  Anki 唯一通道（这里只用它的只读快照复制）
+from anki_stats import (     # noqa: E402  与 study_profile.py 共用的只读统计口径
+    due_stats as _due_stats,
+    live_mtime as _live_mtime,
+    provenance as _provenance,
+)
 
 R_HOME = os.path.join(WSP.DATA, 'r-env', 'R')
 RSCRIPT = os.path.join(R_HOME, 'bin', 'Rscript.exe')
@@ -93,68 +98,6 @@ def _coerce(value):
     if low in ('null', 'none', 'na'):
         return None
     return value
-
-
-def _provenance(snap):
-    """从只读副本里读「数据到哪儿了」：最新一次复习、复习总数、卡数。
-
-    报告里的「数据截至」就用这个，不用文件时间——文件可能被 Anki 后台改而内容没变。
-    """
-    row = snap.con.execute('SELECT MAX(id), COUNT(*) FROM revlog').fetchone()
-    latest_ms = int(row[0] or 0)
-    cards = int(snap.con.execute('SELECT COUNT(*) FROM cards').fetchone()[0])
-    return {
-        'latest_review_ms': latest_ms,
-        'latest_review': _fmt_ms(latest_ms),
-        'reviews': int(row[1] or 0),
-        'cards': cards,
-    }
-
-
-def _fmt_ms(ms):
-    if not ms:
-        return '(无复习记录)'
-    return datetime.datetime.fromtimestamp(ms / 1000).strftime('%Y-%m-%d %H:%M')
-
-
-def _live_mtime():
-    """live 收藏（含 -wal）最后落盘时间，只用来提示「磁盘上的数据有多新」。"""
-    newest = 0.0
-    for suf in ('', '-wal', '-shm'):
-        p = WSP.LIVE_COLLECTION + suf
-        if os.path.exists(p):
-            newest = max(newest, os.path.getmtime(p))
-    return datetime.datetime.fromtimestamp(newest).strftime('%Y-%m-%d %H:%M') if newest else '?'
-
-
-def _due_stats(snap, horizon=14):
-    """**正确的**到期口径（ankiR 自己那套是错的，见下）。
-
-    Anki 的复习卡 `due` 是「距收藏创建日（col.crt）的天数」，不是 1970 起的绝对天数。
-    本库 crt=2026-06-09 04:00，所以今天是第 143 天；复习卡 due 值都在 143–1280 之间。
-    ankiR 拿它跟「1970 起的日数」（≈20,756）比，于是把**全部** 7,105 张复习卡都算成到期，
-    连带 overdue / forecast 一起虚高。这里按 Anki 自己的算法重算。
-    """
-    con = snap.con
-    crt = int(con.execute('SELECT crt FROM col').fetchone()[0])
-    now = int(time.time())
-    today = (now - crt) // 86400
-
-    def count(sql, params=()):
-        return int(con.execute(sql, params).fetchone()[0])
-
-    due_today = count('SELECT COUNT(*) FROM cards WHERE queue=2 AND due<=?', (today,))
-    overdue7 = count('SELECT COUNT(*) FROM cards WHERE queue=2 AND due<=?', (today - 7,))
-    learning = count('SELECT COUNT(*) FROM cards WHERE queue IN (1,3) AND due<=?', (now,))
-    new = count('SELECT COUNT(*) FROM cards WHERE queue=0')
-    rows = con.execute('SELECT due, COUNT(*) FROM cards WHERE queue=2 AND due>? AND due<=? '
-                       'GROUP BY due ORDER BY due', (today, today + horizon)).fetchall()
-    base = datetime.date.today()
-    future = [{'date': (base + datetime.timedelta(days=int(d) - today)).isoformat(),
-               'day': int(d), 'n': int(n)} for d, n in rows]
-    return {'crt': crt, 'today': today, 'due_today': due_today, 'overdue_7d': overdue7,
-            'learning': learning, 'new': new, 'future': future,
-            'future_total': sum(x['n'] for x in future)}
 
 
 def _print_due(due):

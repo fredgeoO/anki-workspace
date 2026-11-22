@@ -1280,7 +1280,7 @@ def parse_response(raw, note_id):
 # 闸门 6-9（判写库前的现场状态）。名字全部保持原样，调用方与测试不用改。
 from core6000_jisho import (  # noqa: E402,F401
     kana_conjugations, target_forms, load_jisho, jisho_cache_path, jisho_fetch,
-    filter_by_max_len, jisho_similarity, word_written_form, pick_jisho)
+    filter_by_max_len, jisho_similarity, word_written_form, pick_jisho, auto_pick_index)
 from core6000_gates import (  # noqa: E402,F401
     check_sentence_ruby, check_sentence2_ruby, kana_norm, word_reading_in_ruby,
     target_word_warnings, gate_gen)
@@ -1422,6 +1422,14 @@ def pin_sentence_source(entry, pick):
     return warn
 
 
+class JishoPickMissing(Exception):
+    """``--jisho-pick N`` 在这张卡的候选里不存在：跳过这张卡，不让整批失败。
+
+    手动选句只对**有第 N 条候选**的卡生效；同读音的其它卡（如 うつす / 映す / 移す）
+    编号不同，不能拿同一个 N 硬套或换一句顶替。跳过不是失败：其它卡照常生成、写库。
+    """
+
+
 def gen_one(card, system_prompt, cfg, args, scopes=None):
     """跑一张卡：返回 (entry, warnings, problems, rows, raw)。
 
@@ -1429,6 +1437,8 @@ def gen_one(card, system_prompt, cfg, args, scopes=None):
     `new_sentence` / `new_sentence_ruby` 一律**被 Jisho 值覆盖**（模型改了也留不下），
     闸门 1–4 再拿覆盖后的句子判一次 —— 这既验模型的讲解对齐的是这一句，
     也验这条 Jisho 句子本身合格（含目标词 / 长度 / 振假名结构）。
+    用户 ``--jisho-pick N`` 点名的句子是**强制**的：带 ``manual: True`` 的 pick 会让
+    闸门 1/2 与新句振假名放行（见 ``gate_gen``），只保留 ② 讲解完整性检查。
     """
     payload = build_payload(card)
     pick, pick_why = None, ''
@@ -1445,6 +1455,10 @@ def gen_one(card, system_prompt, cfg, args, scopes=None):
             }
             print('  Jisho 新句（%s）：%s' % (pick['source'] or '?', pick['jp']), file=sys.stderr)
         elif not getattr(args, 'allow_model_sentence', False):
+            # 手动指定了第 N 条、但这张卡没有第 N 条：跳过，别用别的句子顶替，
+            # 也别把整批（以及后面的 tts/apply）拖垮。
+            if (getattr(args, 'jisho_pick', 0) or 0) > 0 and '超出范围' in (pick_why or ''):
+                raise JishoPickMissing(pick_why)
             print('  ❌ 没有可用的 Jisho 例句：%s' % (pick_why or '未知原因'), file=sys.stderr)
             print('     不退回模型造句（要退回请显式加 --allow-model-sentence）。',
                   file=sys.stderr)
@@ -1487,7 +1501,9 @@ def gen_one(card, system_prompt, cfg, args, scopes=None):
             else:
                 if pick:
                     warn.extend(pin_sentence_source(entry, pick))
-                problems, warn2 = gate_gen(card, entry, scopes)
+                # 手动点名的 Jisho 句子是强制生效的：闸门 1/2 与新句振假名不再筛它。
+                problems, warn2 = gate_gen(card, entry, scopes,
+                                           manual_sentence=bool(pick and pick.get('manual')))
                 warn.extend(warn2)
                 if not problems:
                     row['ok'] = True
@@ -1568,6 +1584,7 @@ def cmd_gen(args):
         return 0
 
     rows_all, done, failed = [], [], []
+    pick_skipped = []                    # (noteId, 词, 原因) —— 该卡没有手动指定的第 N 条
     warns_out = []                       # (noteId, 词, [警告]) —— 只进报告，不拦卡
     t0 = time.time()
     for i, (card, deficits) in enumerate(work, 1):
@@ -1589,6 +1606,11 @@ def cmd_gen(args):
         try:
             entry, warn, problems, rows, raw = gen_one(card, system_prompt, cfg, args,
                                                         sel['scopes'])
+        except JishoPickMissing as e:
+            print('  ⏭ 跳过：%s（这张卡没有第 N 条候选，不写别的句子；其它卡继续）'
+                  % e, file=sys.stderr)
+            pick_skipped.append((card['id'], card['word'], str(e)))
+            continue
         except LC.LLMError as e:
             print('  ❌ 端点失败：%s' % e, file=sys.stderr)
             failed.append((card['id'], card['word'], str(e)))
@@ -1622,29 +1644,40 @@ def cmd_gen(args):
             warns_out.append((card['id'], card['word'], warn))
         print('  ✓ 闸门 1-5 通过' + ('（警告：%s）' % '、'.join(warn) if warn else ''))
     write_metrics(date, cfg, rows_all, len(work), done, failed, time.time() - t0)
-    ok_cards = len(work) - len(done) - len(failed)
+    ok_cards = len(work) - len(done) - len(failed) - len(pick_skipped)
     print()
-    print('gen 结束：请求 %d 次，合格 %d 张，跳过 %d 张（已有产出），失败 %d 张，%.0fs'
-          % (len(rows_all), max(0, ok_cards), len(done), len(failed), time.time() - t0))
+    print('gen 结束：请求 %d 次，合格 %d 张，跳过 %d 张（已有产出 %d，第 N 条不存在 %d），失败 %d 张，%.0fs'
+          % (len(rows_all), max(0, ok_cards), len(done) + len(pick_skipped),
+             len(done), len(pick_skipped), len(failed), time.time() - t0))
+    if pick_skipped:
+        print()
+        print('⏭ 这些卡没有手动指定的第 N 条候选，已跳过（没有换别的句子）：', file=sys.stderr)
+        for nid, word, why in pick_skipped[:20]:
+            print('  %s %s → %s' % (nid, word, why), file=sys.stderr)
     if failed:
         print()
         print('⚠️ 这些卡没拿到合格产出（重跑 gen 只重试它们）：', file=sys.stderr)
         for nid, word, why in failed[:20]:
             print('  %s %s → %s' % (nid, word, why), file=sys.stderr)
     write_report(date, cards, work, already, blocked, sel,
-                 extra=gen_report(work, done, failed, warns_out))
+                 extra=gen_report(work, done, failed, warns_out, pick_skipped))
     if warns_out:
         print()
         print('⚠️ 警告（不拦卡，人看一眼）：', file=sys.stderr)
         for nid, word, ws in warns_out[:20]:
             print('  %s %s → %s' % (nid, word, '；'.join(ws)), file=sys.stderr)
-    return 1 if failed else 0
+    return 1 if failed or (pick_skipped and not done and ok_cards <= 0) else 0
 
 
-def gen_report(work, done, failed, warns=()):
+def gen_report(work, done, failed, warns=(), pick_skipped=()):
     lines = ['## 本次 gen', '',
-             '待做 %d 张：已有产出跳过 %d 张，本次请求 %d 张，失败 %d 张'
-             % (len(work), len(done), len(work) - len(done), len(failed)), '']
+             '待做 %d 张：已有产出跳过 %d 张，手动 pick 越界跳过 %d 张，本次请求 %d 张，失败 %d 张'
+             % (len(work), len(done), len(pick_skipped),
+                len(work) - len(done) - len(pick_skipped), len(failed)), '']
+    if pick_skipped:
+        lines.extend(['### 跳过（该卡没有手动指定的第 N 条候选，未写别的句子）', '',
+                      '| noteId | 词 | 原因 |', '|---|---|---|'] +
+                     ['| %d | %s | %s |' % (n, w, y) for n, w, y in pick_skipped[:40]] + [''])
     if warns:
         lines.extend(['### 警告（不拦卡，人看一眼）', '',
                       '| noteId | 词 | 警告 |', '|---|---|---|'] +
@@ -2211,8 +2244,9 @@ def add_jisho_args(sp):
                          '不调模型、不落 out；缓存没有的词会现抓一页')
     sp.add_argument('--jisho-pick', type=int, default=0,
                     help='用第 N 条 Jisho 候选（1 起，编号与 --list-jisho 一致）；'
-                         '手动选择优先：不再被「与第一句太像」拦下，振假名/含目标词仍校验；'
-                         '越界或不合格明确报错（不退回自动挑选）。默认 0 = 自动挑选')
+                         '手动选择**强制生效**：绕过含目标词/长度/相似度/振假名等自动筛选，'
+                         '闸门 1/2 也不再拦；某张卡没有第 N 条时跳过该卡（不换别的句子），'
+                         '只有全部卡都越界才整批失败。默认 0 = 自动挑选')
     sp.add_argument('--jisho-max-len', type=int, default=None,
                     help='只保留去空白后 ≤N 字的 Jisho 候选（仍受下限 6 字约束）；'
                          '影响 --list-jisho 的清单和自动/--jisho-pick 的选句范围。'

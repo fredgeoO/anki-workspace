@@ -80,6 +80,102 @@ def test_to_inputs():
     check('999999 也当无排名', 'JAR —' in rows3[0], rows3[0])
 
 
+def test_load_cfg():
+    """默认跟「路由器当下在服务的模型」；点名才偏离（2026-11-17 口径）。"""
+    calls = {'apply': 0, 'profiles': []}
+
+    def fake_module(pinned=False):
+        m = types.ModuleType('local_llm')
+
+        def load_config(profile=None, **_kw):
+            calls['profiles'].append(profile)
+            cfg = {'base_url': 'http://127.0.0.1:9/v1', 'model': 'declared-model',
+                   'ctx': 262144, 'max_input_tokens': 262144, 'concurrency': 1,
+                   'profiles': {'strata': {'model': 'profile-model', 'ctx': 32768},
+                                'ninfer': {}}}
+            if profile and profile in cfg['profiles']:
+                cfg['_profile'] = profile
+            if pinned:
+                cfg.update({'model': 'router-model', 'ctx': 65536,
+                            '_pinned_model': 'router-model'})
+            return cfg
+
+        def apply_pin(cfg, timeout=30):
+            calls['apply'] += 1
+            cfg.update({'model': 'router-model', 'ctx': 65536,
+                        '_pinned_model': 'router-model'})
+            return 'router-model'
+
+        m.load_config = load_config
+        m.apply_pin = apply_pin
+        m.list_models = lambda cfg, timeout=30: {'data': [
+            {'id': 'm-32k', 'context_window': 32768},
+            {'id': 'm-256k', 'context_length': 262144}]}
+        m.model_window = lambda rec: (rec.get('context_window')
+                                      or rec.get('context_length'))
+        return m
+
+    saved = {k: os.environ.get(k) for k in
+             ('DSH_LOCAL_LLM_PIN', 'DSH_LOCAL_LLM_MODEL', 'DSH_LOCAL_LLM_PROFILE',
+              'DSH_TODAY_RANK_MODEL', 'DSH_TODAY_RANK_CTX')}
+    for key in saved:
+        os.environ.pop(key, None)
+    orig = sys.modules.get('local_llm')
+    try:
+        sys.modules['local_llm'] = fake_module()
+        cfg = RG.load_cfg()
+        check('默认：用端点当前在服务的模型', cfg['model'] == 'router-model', cfg.get('model'))
+        check('默认：窗口跟端点对齐', cfg['ctx'] == 65536, cfg.get('ctx'))
+        check('默认：确实问了一次 /props', calls['apply'] == 1, calls)
+
+        calls['apply'] = 0
+        cfg = RG.load_cfg({'model': 'm-256k'})
+        check('显式 model 不被端点覆盖', cfg['model'] == 'm-256k', cfg.get('model'))
+        check('显式 model 窗口从 /v1/models 对齐', cfg['ctx'] == 262144, cfg.get('ctx'))
+        check('显式 model 不探 /props', calls['apply'] == 0, calls)
+
+        cfg = RG.load_cfg({'profile': 'strata'})
+        check('显式档位用该档 model/窗口',
+              cfg['model'] == 'profile-model' and cfg['ctx'] == 32768,
+              (cfg.get('model'), cfg.get('ctx')))
+        check('显式档位不探 /props', calls['apply'] == 0, calls)
+
+        calls['apply'] = 0
+        cfg = RG.load_cfg({'profile': 'ninfer'})
+        check('空档位 = 跟随端点', cfg['model'] == 'router-model' and calls['apply'] == 1,
+              (cfg.get('model'), calls))
+
+        try:
+            RG.load_cfg({'profile': 'nope'})
+            err = ''
+        except ValueError as exc:
+            err = str(exc)
+        check('拼错的档位名直接报错', 'nope' in err, err)
+
+        os.environ['DSH_TODAY_RANK_MODEL'] = 'env-model'
+        calls['apply'] = 0
+        cfg = RG.load_cfg()
+        check('旧 env 钉死入口仍有效', cfg['model'] == 'env-model', cfg.get('model'))
+        check('旧 env 钉死时不探 /props', calls['apply'] == 0, calls)
+
+        os.environ.pop('DSH_TODAY_RANK_MODEL', None)
+        sys.modules['local_llm'] = fake_module(pinned=True)
+        calls['apply'] = 0
+        cfg = RG.load_cfg()
+        check('load_config 已对齐时不再重复探', calls['apply'] == 0
+              and cfg['model'] == 'router-model', (calls['apply'], cfg.get('model')))
+    finally:
+        if orig is None:
+            sys.modules.pop('local_llm', None)
+        else:
+            sys.modules['local_llm'] = orig
+        for key, val in saved.items():
+            if val is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = val
+
+
 def test_rank_groups_merge():
     """两集各出名单：同一词两集都靠前 → 合并分更高。"""
     a, b, c = _item('甲'), _item('乙'), _item('丙')
@@ -167,7 +263,7 @@ def test_report_md_marks_fallback():
 
 
 def main():
-    for fn in (test_parse_picks, test_signature, test_to_inputs,
+    for fn in (test_parse_picks, test_signature, test_to_inputs, test_load_cfg,
                test_rank_groups_merge, test_rank_groups_empty, test_pick_from_order,
                test_group_by_episode, test_report_md_marks_fallback):
         print(fn.__name__)

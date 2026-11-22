@@ -1102,7 +1102,12 @@ AUDIT_ALLOW = (os.path.join('code', 'analysis', 'anki_analyze'), 'archive',
 #   它必须 ①直连 127.0.0.1:8765 探一下"Anki 还开着吗"（开着就拒做收藏库副本），
 #   ②用 sqlite3 打开**备份出来的副本**做 integrity_check 与计数核对。
 #   两件事都不能也不该走 anki_api（那是给 live Anki 用的）。2026-10-10 登记。
-AUDIT_ALLOW_FILES = (os.path.join('code', 'tools', 'backup_anki.py'),)
+#   test_study_profile.py：**只建临时空库**当测试夹具（不连 live Anki、不碰真收藏），
+#   用 sqlite3 造最小 schema 后交给 AK.Snapshot 只读打开。2026-11-22 登记。
+AUDIT_ALLOW_FILES = (
+    os.path.join('code', 'tools', 'backup_anki.py'),
+    os.path.join('code', 'tests', 'test_study_profile.py'),
+)
 # 自己写 AnkiConnect 客户端的函数名（历史上出现的那些）
 CLIENT_FUNC_NAMES = ('anki', 'invoke', 'ac')
 # AnkiConnect 的动作名：客户端无论如何都得把动作名发出去，所以「raw HTTP + 这些动作名」

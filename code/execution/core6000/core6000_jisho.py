@@ -254,12 +254,11 @@ def word_written_form(word):
     return key if len(key) >= 2 else ''
 
 
-def _pick_reason(c, strict, forms, key, first, manual=False):
-    """四道闸门里第一条不过的原因（全过返回 ''）。
+def _pick_reason(c, strict, forms, key, first):
+    """自动挑选时四道闸门里第一条不过的原因（全过返回 ''）。
 
-    自动挑选时四道全跑。``manual=True``（用户 ``--jisho-pick N`` 明确点了这条）
-    只跳过**偏好类**的「与第一句太像」：人已经做了选择，不该被相似度阈值压掉；
-    振假名结构 / 真含目标词 / 长度仍照查（这些是「能不能安全写进卡」的硬条件）。
+    只用于**自动挑选**。用户 ``--jisho-pick N`` 明确点名的那条不跑这套筛选：
+    选句是人的判断，手动选择具有强制性（见 ``pick_jisho``）。
     长度本身也已被 jisho 抓取阶段按 SENT_MIN–SENT_MAX 过滤过，这里只是兜底。
     """
     jp = c['jp']
@@ -273,29 +272,65 @@ def _pick_reason(c, strict, forms, key, first, manual=False):
         return 'no-target'
     if not (SENT_MIN <= n_chars <= SENT_MAX):
         return 'length'
-    if not manual and first and _CE().jisho_similarity(jp, first) >= JISHO_MIN_SIMILARITY:
+    if first and _CE().jisho_similarity(jp, first) >= JISHO_MIN_SIMILARITY:
         return 'too-similar'
     return ''
 
 
-def _pick_result(c):
-    return {'jp': c['jp'], 'ruby': c['ruby'], 'en': c.get('en') or '',
-            'source': c.get('source') or '', 'url': c.get('url') or '',
-            'match': c.get('match') or ''}
+def _pick_result(c, manual=False):
+    out = {'jp': c['jp'], 'ruby': c['ruby'], 'en': c.get('en') or '',
+           'source': c.get('source') or '', 'url': c.get('url') or '',
+           'match': c.get('match') or ''}
+    if manual:
+        # 下游 gate_gen 据此跳过「含目标词 / 长度 / 与第一句不同 / 新句振假名」
+        # 这四道**自动筛选**：用户点名的句子是强制生效的。
+        out['manual'] = True
+    return out
+
+
+def auto_pick_index(cands, card):
+    """自动挑选会选第几条（1 起）；一条都不合格返回 ``(0, 原因为代码计数)``。
+
+    规则与 :func:`pick_jisho` 的自动路径**同一份**（``_pick_reason``）：先找
+    「目标词书写骨架一字不差出现」的，再退而接受活用形/假名写法；四条闸门是
+    振假名结构、真含目标词、句长、与第一句的相似度。
+
+    面板拿它把「自动挑的那句」预选中——手选例句只是可选项，不是必经步骤。
+    reason 形如 ``no-target 3 / too-similar 2``，由调用方翻译给人看。
+    """
+    if not cands:
+        return 0, 'empty'
+    first = card['sentences'][0]['jp'] if card.get('sentences') else ''
+    forms = target_forms(card)
+    key = word_written_form(card.get('word') or '')
+    skipped = []
+    for strict in ((True, False) if key else (False,)):
+        for i, c in enumerate(cands, 1):
+            reason = _pick_reason(c, strict, forms, key, first)
+            if reason:
+                skipped.append(reason)
+                continue
+            return i, ''
+    seen = {}
+    for s in skipped:
+        seen[s] = seen.get(s, 0) + 1
+    return 0, ' / '.join('%s %d' % kv for kv in seen.items())
 
 
 def pick_jisho(card, args):
     """给这张卡挑一条**真实**例句：``{jp, ruby, en, source, url, match}`` 或 ``None``。
 
-    只认：振假名结构合格 + 真含目标词 + 长度进闸门区间 + 与第一句相似度 < 阈值。
+    自动挑选只认：振假名结构合格 + 真含目标词 + 长度进闸门区间 + 与第一句相似度 < 阈值。
     候选本身已由 jisho_example 按 exact>compound>phrase、句长、语料来源排过序；
     这里先挑「**目标词写法一字不差**出现」的（`思い込む` 卡优先要 `思い込んで`，
     而不是只写成假名的 `思いこんで`），一条都没有才退而接受活用形/假名写法。
 
-    ``--jisho-pick N``（>0）改用第 N 条候选（1 起，编号与 ``--list-jisho`` 一致）：
-    **手动选择优先**——只豁免「与第一句太像」这条偏好闸门，振假名结构 / 真含目标词 /
-    长度仍照查；越界或不合格都**明确报错**（带原因），绝不静默退回自动挑选。
-    默认 0 时行为与自动挑选逐字一致。
+    ``--jisho-pick N``（>0）指定第 N 条候选（1 起，编号与 ``--list-jisho`` 一致）：
+    **手动选择具有强制性**——只要编号没越界，就把那条原样采用，不再跑自动挑选的
+    任何筛选（含不含目标词 / 长度 / 与第一句太像 / Jisho 振假名是否有缺注音）。
+    返回的 dict 带 ``manual: True``，``gen`` 据此让闸门 1/2 与「新句振假名」放行。
+    唯一还会报错的是**编号越界**（那张卡的候选里没有第 N 条）；``gen`` 会把这张卡
+    跳过并写明原因，不换一条句子冒充用户的选择，也不让整批失败。
     """
     cands, why = _CE().jisho_fetch(card, args)
     if not cands:
@@ -309,21 +344,13 @@ def pick_jisho(card, args):
             return None, ('Jisho 只有 %d 条候选，--jisho-pick %d 超出范围'
                           % (len(cands), pick_n))
         c = cands[pick_n - 1]
-        reason = _pick_reason(c, bool(key), forms, key, first, manual=True)
-        if reason:
-            return None, ('--jisho-pick %d 指向的第 %d 条候选不合格（%s）：%s'
-                          % (pick_n, pick_n, reason, one_line(c['jp'], 40)))
-        return _pick_result(c), ''
-    for strict in ((True, False) if key else (False,)):
-        skipped = []
-        for c in cands:
-            reason = _pick_reason(c, strict, forms, key, first)
-            if reason:
-                skipped.append(reason)
-                continue
-            return _pick_result(c), ''
-    seen = {}
-    for s in skipped:
-        seen[s] = seen.get(s, 0) + 1
-    return None, 'Jisho 的 %d 条候选都不合适（%s）' % (
-        len(cands), ' / '.join('%s %d' % kv for kv in seen.items()))
+        # 只是提示，不拦：告诉人这条原本会被自动筛选刷掉，现在按手动选择使用。
+        skipped = _pick_reason(c, bool(key), forms, key, first)
+        if skipped:
+            print('提示：--jisho-pick %d 手动选句，跳过自动筛选（%s）：%s'
+                  % (pick_n, skipped, one_line(c['jp'], 40)), file=sys.stderr)
+        return _pick_result(c, manual=True), ''
+    idx, _reason = auto_pick_index(cands, card)
+    if idx == 0:
+        return None, 'Jisho 的 %d 条候选都不合适（%s）' % (len(cands), _reason)
+    return _pick_result(cands[idx - 1]), ''

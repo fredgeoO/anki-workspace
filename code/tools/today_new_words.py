@@ -598,8 +598,9 @@ def _report_md(source, picked, dropped, plan, n, counts, sense_dropped=None,
     why_of = why_of or {}
     sense_repaired = sense_repaired or []
     if counts.get('ranked_by') == 'llm':
-        rank_line = ('- 排序：**LLM 精排**（一集一次调用；%s 次 / %s 秒%s）'
-                     % (counts.get('rank_calls'), counts.get('rank_secs'),
+        rank_line = ('- 排序：**LLM 精排**（模型 `%s`；一集一次调用；%s 次 / %s 秒%s）'
+                     % (counts.get('rank_model') or '?',
+                        counts.get('rank_calls'), counts.get('rank_secs'),
                         '，命中缓存' if counts.get('rank_cached') else ''))
     else:
         rank_line = '- 排序：公式兜底（%s）' % _score_rule(counts['mu'], counts['lam'])
@@ -741,6 +742,7 @@ def build_payload(source, picked, dropped, plan, n, counts, sense_dropped=None,
         'counts': counts,
         'ranking': {
             'by': counts.get('ranked_by'),
+            'model': counts.get('rank_model'),
             'calls': counts.get('rank_calls'),
             'secs': counts.get('rank_secs'),
             'cached': counts.get('rank_cached'),
@@ -788,7 +790,7 @@ def write_outputs(source, picked, dropped, plan, n, counts, sense_dropped=None,
 # 主流程
 # ============================================================================
 def sense_filter(picked, order, n, index, buffer=15, particles=0, quiet=False,
-                 repair=True, commit=False):
+                 repair=True, commit=False, llm_cfg=None):
     """义项核验：卡片释义和字幕句义项对不上的词剔掉，用后面的词补位。
 
     只有模型明确判 ``False`` 才剔；词典查不到 / 模型判不了 → 放行（``None``）。
@@ -808,7 +810,7 @@ def sense_filter(picked, order, n, index, buffer=15, particles=0, quiet=False,
     rows = SG.to_inputs(pool, index)
     if not rows:
         return picked, [], []
-    results = SG.judge([r['input'] for r in rows], quiet=quiet)
+    results = SG.judge([r['input'] for r in rows], cfg=llm_cfg, quiet=quiet)
 
     bad, dropped = {}, []
     for row, res in zip(rows, results):
@@ -857,6 +859,10 @@ def sense_filter(picked, order, n, index, buffer=15, particles=0, quiet=False,
 def do_pick(a, out=None):
     """跑一次选词。``out`` 收到与 ``--json`` 相同的机器可读结果（供 main 输出）。"""
     result = out if out is not None else {}
+    # 人点名的模型/档位（空 = 跟随路由器当下在服务的模型，见 rank_gate.load_cfg）。
+    # getattr：其它脚本/测试把 args 传进来时不一定带这两个新参数。
+    want_model = getattr(a, 'model', '') or ''
+    want_profile = getattr(a, 'profile', '') or ''
     result.setdefault('schema', 1)
     result.setdefault('tool', 'today-new')
     result.setdefault('source', a.input)
@@ -872,6 +878,8 @@ def do_pick(a, out=None):
         'n': a.n, 'particles': a.particles, 'mu': a.mu, 'lam': a.lam,
         'llm_rank': bool(a.llm_rank), 'sense_check': bool(a.sense_check),
         'sense_repair': bool(a.sense_repair), 'season': bool(a.season),
+        # 空 = 没点名，精排/义项核验用路由器当下在服务的模型（见 ranking.model）
+        'llm_model': want_model, 'llm_profile': want_profile,
     }
     stats = collect_stats(sources, index, include_names=a.include_names,
                           extra_pos=PARTICLE_POS if a.particles > 0 else ())
@@ -880,12 +888,17 @@ def do_pick(a, out=None):
     formula_order = sorted(items, key=item_key)
 
     # ---- 精排：一集一次调用，模型给有序名单；失败/关闭 → 公式顺序兜底 ----
+    # 默认模型 = 路由器当下在服务的那个（rank_gate.load_cfg 问 /props）；
+    # --model / --profile 是「人明确点名」，点名就不再跟随端点，精排与义项核验共用这份配置。
+    llm_cfg = None
+    if want_model or want_profile:
+        llm_cfg = RG.load_cfg({'model': want_model, 'profile': want_profile})
     order, rank_meta, why_of = formula_order, None, {}
     if a.llm_rank and items:
         groups = group_by_episode(items, sources, stats)
         ranked_pairs, rank_meta = RG.rank_groups(
             groups, k=max(a.n + DEFAULT_RANK_K - DEFAULT_N, a.n + 10),
-            use_cache=not a.no_rank_cache)
+            use_cache=not a.no_rank_cache, cfg=llm_cfg)
         if ranked_pairs:
             order = [it for it, _why, _s in ranked_pairs]
             why_of = {it['word']: _why for it, _why, _s in ranked_pairs}
@@ -902,7 +915,7 @@ def do_pick(a, out=None):
         picked, sense_dropped, sense_repaired = sense_filter(
             picked, order, a.n, index,
             particles=a.particles, quiet=False,
-            repair=a.sense_repair, commit=a.commit)
+            repair=a.sense_repair, commit=a.commit, llm_cfg=llm_cfg)
         fixed = [r for r in sense_repaired if r.get('ok')]
         if sense_dropped or fixed:
             print('')
@@ -939,6 +952,7 @@ def do_pick(a, out=None):
         'mu': a.mu,
         'lam': a.lam,
         'ranked_by': 'llm' if rank_meta and rank_meta.get('returned') else 'formula',
+        'rank_model': (rank_meta or {}).get('model'),
         'rank_calls': (rank_meta or {}).get('calls'),
         'rank_secs': (rank_meta or {}).get('secs'),
         'rank_cached': (rank_meta or {}).get('cached'),
@@ -973,11 +987,13 @@ def do_pick(a, out=None):
              counts['skipped_reading']))
     if rank_meta and rank_meta.get('returned'):
         if rank_meta.get('cached'):
-            print('排序：LLM 精排（%d 集 / 命中缓存，未重新调用）'
-                  % (rank_meta.get('episodes') or len(sources)))
+            print('排序：LLM 精排（模型 %s；%d 集 / 命中缓存，未重新调用）'
+                  % (rank_meta.get('model') or '?',
+                     rank_meta.get('episodes') or len(sources)))
         else:
-            print('排序：LLM 精排（%d 集 / %d 次调用 / %.1fs / %d 路并行）'
-                  % (rank_meta.get('episodes') or len(sources),
+            print('排序：LLM 精排（模型 %s；%d 集 / %d 次调用 / %.1fs / %d 路并行）'
+                  % (rank_meta.get('model') or '?',
+                     rank_meta.get('episodes') or len(sources),
                      rank_meta.get('calls') or 0, rank_meta.get('secs') or 0,
                      rank_meta.get('workers') or 1))
     else:
@@ -1044,6 +1060,7 @@ def do_pick(a, out=None):
         'n': a.n, 'particles': a.particles, 'mu': a.mu, 'lam': a.lam,
         'llm_rank': bool(a.llm_rank), 'sense_check': bool(a.sense_check),
         'sense_repair': bool(a.sense_repair), 'season': bool(a.season),
+        'llm_model': want_model, 'llm_profile': want_profile,
     }
 
     print_picked(picked, why_of, (rank_meta or {}).get('rank_of'))
@@ -1244,6 +1261,10 @@ def main(argv=None):
                     help='关掉 LLM 精排，退回公式排序（离线/省时间用）')
     ap.add_argument('--no-rank-cache', action='store_true',
                     help='精排不吃缓存，强制重新问模型')
+    ap.add_argument('--model', metavar='ID',
+                    help='钉住精排/义项核验用的模型 id（默认 = 路由器当下在服务的那个）')
+    ap.add_argument('--profile', metavar='NAME',
+                    help='用 local-llm.json 里哪一档（换端点/窗口走这个；默认跟随路由器）')
     ap.add_argument('--include-names', action='store_true',
                     help='保留人名/专有名词（默认过滤）')
     ap.add_argument('--clear', action='store_true', help='清空「%s」标签' % TAG)

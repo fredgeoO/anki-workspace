@@ -198,6 +198,144 @@ const reportValue = {
   },
 }
 
+const studyValue = {
+  ok: true,
+  profile: {
+    schema: 1,
+    generated_at: '2026-11-22T19:30:00+08:00',
+    data: {
+      source: 'live',
+      data_through: '2026-11-22 12:53',
+      cards: 42377,
+      notes: 39849,
+      reviews: 64771,
+      days_since_first_review: 167,
+    },
+    vocabulary: {
+      studied_words: 3922,
+      all_words: 22337,
+      unstudied_words: 18415,
+      mature_words: 3191,
+      young_words: 731,
+      notes_total: 27206,
+      duplicate_words: 4723,
+      by_deck: [{
+        deck: '0-日本语学习::0-词汇::0-素材生词',
+        notes: 10556, words: 10556, studied_words: 334, mature_words: 219,
+      }],
+      by_jiten_band: [{ band: '≤3000', all: 2509, studied: 1845, mature: 1591 }],
+      by_jlpt: [{ level: 'N5', all: 794, studied: 794, mature: 782 }],
+      by_core_band: [{ band: '1k', all: 986, studied: 986, mature: 962 }],
+      maturity_depth: [{ band: '21–89 天', words: 1379 }],
+    },
+    speed: {
+      windows: [
+        { id: '1d', days: 1, covered_days: 1, new_words: 9, per_day: 9, per_week: 63, per_month: 270 },
+        { id: '7d', days: 7, covered_days: 7, new_words: 45, per_day: 6.43, per_week: 45, per_month: 192.86 },
+        { id: '14d', days: 14, covered_days: 14, new_words: 116, per_day: 8.29, per_week: 58, per_month: 248.57 },
+        { id: '30d', days: 30, covered_days: 30, new_words: 281, per_day: 9.37, per_week: 65.57, per_month: 281 },
+        { id: '90d', days: 90, covered_days: 90, new_words: 1805, per_day: 20.06, per_week: 140.39, per_month: 601.67 },
+        { id: '180d', days: 180, covered_days: 167, new_words: 3922, per_day: 23.49, per_week: 164.4, per_month: 704.55 },
+        { id: '365d', days: 365, covered_days: 167, new_words: 3922, per_day: 23.49, per_week: 164.4, per_month: 704.55 },
+      ],
+      trend_30d: { current: 281, previous: 767, delta_pct: -63.4 },
+      weekly: [{ week_start: '2026-11-16', new_words: 45 }],
+      monthly: [{ month: '2026-11', new_words: 165 }],
+      daily: [
+        { date: '2026-11-21', new_words: 0, cumulative: 3913 },
+        { date: '2026-11-22', new_words: 9, cumulative: 3922 },
+      ],
+    },
+    retention: {
+      all: { reviews: 64771, again: 11457, rate: 82.31 },
+      '7d': { reviews: 2817, again: 440, rate: 84.38 },
+      '30d': { reviews: 11566, again: 2008, rate: 82.64 },
+      '90d': { reviews: 39455, again: 7067, rate: 82.09 },
+    },
+    behavior: {
+      days_studied: 167,
+      current_streak: 167,
+      longest_streak: 167,
+      reviews_per_day: 387.85,
+      minutes_per_day: 129.94,
+      seconds_per_review: 20.1,
+      hours: new Array(24).fill(1),
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+    },
+    load: {
+      due_today: 0,
+      overdue_7d: 0,
+      learning: 0,
+      new_cards: 34784,
+      new_vocab_words: 18415,
+      new_vocab_cards: 21533,
+      future: [{ date: '2026-11-23', n: 258 }],
+      future_total: 2171,
+    },
+    forecast: {
+      clear_backlog_days: 1966,
+      next_milestone: 4000,
+      remaining_to_milestone: 78,
+      milestone_eta_days: 9,
+      milestone_eta_date: '2026-12-01',
+    },
+    weak: {
+      decks: [{ deck: '素材生词', reviews: 2780, rate: 79.42 }],
+      leech_words: [{ word: '八つ', reading: 'やっつ', lapses: 18, deck: '6000', mature: false }],
+    },
+    grammar: {
+      points_total: 632,
+      points_studied: 313,
+      by_level: [{ level: 'N5', total: 29, studied: 29 }],
+    },
+    example_cards: { total: 11952, studied: 234 },
+    quality: {
+      by_model: [{
+        model: 'Japanese Vocabulary', notes: 16556, missing_reading: 1, missing_meaning: 1,
+        missing_example: 0, missing_audio: 4412, missing_note: 134, missing_jiten: 0,
+      }],
+    },
+  },
+}
+
+test('study analysis renders deduped vocabulary, windows and report actions', () => {
+  const text = textOf(components.StudyAnalysisResult({ t, value: studyValue }))
+  assert.match(text, /study\.vocabHero/)
+  assert.match(text, /3,922/)
+  assert.match(text, /22,337/)
+  assert.match(text, /study\.section\.vocab/)
+  assert.match(text, /study\.window\.d30/)
+  assert.match(text, /9\.37/)
+  assert.match(text, /study\.section\.quality/)
+  assert.match(text, /八つ/)
+  assert.match(text, /study\.leech/)
+})
+
+test('study analysis shows empty and error states', () => {
+  const empty = textOf(components.StudyAnalysisResult({ t, value: null }))
+  assert.match(empty, /study\.empty/)
+  const broken = textOf(components.StudyAnalysisResult({
+    t,
+    value: { ok: false, output: '读收藏失败' },
+  }))
+  assert.match(broken, /study\.failed/)
+  assert.match(broken, /读收藏失败/)
+})
+
+test('study analysis card has refresh and report buttons', () => {
+  const text = textOf(components.StudyAnalysisCard({
+    t,
+    call: () => {},
+    busy: '',
+    value: studyValue,
+    reportValue: null,
+  }))
+  assert.match(text, /study\.refresh/)
+  assert.match(text, /study\.report\.run/)
+  assert.match(text, /study\.report\.empty/)
+  assert.match(text, /3,922/)
+})
+
 test('today-new result renders words, status, plan and audit sections', () => {
   const tree = components.TodayNewResult({ t, value: todayValue })
   const text = textOf(tree)
@@ -314,7 +452,7 @@ test('report result shows the empty and parse-error states', () => {
 
 test('tab bar and compact status pills render their labels', () => {
   const tabs = textOf(components.TabBar({ t, active: 'study-report', onChange: () => {} }))
-  assert.match(tabs, /tabs\.addExample/)
+  assert.match(tabs, /tabs\.editExample/)
   assert.match(tabs, /tabs\.todayNew/)
   assert.match(tabs, /tabs\.cover/)
   assert.match(tabs, /tabs\.report/)
@@ -352,7 +490,7 @@ test('panel rehydrates cached tab results after a sidebar remount', () => {
   assert.match(text, /result\.plan\.title/)
 })
 
-test('add-example is rendered as a tab panel, not a standalone card', () => {
+test('edit-example is rendered as a tab panel, not a standalone card', () => {
   const cache = components.PANEL_CACHE
   cache.snapshot = {
     anki: { online: true, version: 6, decks: 25, noteTypes: 15, media: 100, latencyMs: 874 },
@@ -362,26 +500,26 @@ test('add-example is rendered as a tab panel, not a standalone card', () => {
   }
   cache.results = {}
   cache.reportSnapshot = null
-  cache.activeTab = 'add-example'
+  cache.activeTab = 'edit-example'
 
   const tree = components.AnkiPanel({ t })
   const nodes = nodesOf(tree)
   const panels = nodes.filter((node) => node.props && node.props.role === 'tabpanel')
   assert.deepEqual(panels.map((node) => node.props.id), [
-    'anki-panel-add-example',
+    'anki-panel-edit-example',
     'anki-panel-today-new',
     'anki-panel-vocab-cover',
     'anki-panel-study-report',
     'anki-panel-card-fix',
   ])
 
-  const addPanel = panels[0]
-  assert.equal(addPanel.props.hidden, false)
+  const editPanel = panels[0]
+  assert.equal(editPanel.props.hidden, false)
   assert.equal(panels[1].props.hidden, true)
-  assert.match(textOf(addPanel), /card\.addExample\.desc/)
-  assert.match(textOf(addPanel), /card\.addExample\.run/)
+  assert.match(textOf(editPanel), /card\.editExample\.desc/)
+  assert.match(textOf(editPanel), /card\.editExample\.lookup/)
   // The tab label carries the title, so a tabbed card must not repeat the h3.
-  assert.equal(nodesOf(addPanel).filter((node) => node.type === 'h3').length, 0)
+  assert.equal(nodesOf(editPanel).filter((node) => node.type === 'h3').length, 0)
   // No card outside the tab group any more.
   assert.equal(nodes.filter((node) => node.props && node.props.className === 'anki-solo').length, 0)
 })
@@ -628,17 +766,96 @@ test('card-fix target checkboxes start unticked so nothing regenerates by defaul
   assert.equal(run.props.disabled, true)
 })
 
-test('add-example card has a get-current-word button next to the words input', () => {
-  const tree = components.AddExampleCard({
-    t, call: () => {}, busy: '', result: null, results: {}, tabbed: true,
-    llmModels: null, llmChoice: '', setLlmChoice: () => {},
+test('edit-example card has a get-current-word button next to the word input', () => {
+  const tree = components.EditExampleCard({
+    t, call: () => {}, busy: '', results: {}, tabbed: true,
   })
   const nodes = nodesOf(tree)
-  const wordsInput = nodes.find((node) => node.type === 'input' && node.props.placeholder === 'card.addExample.words')
-  assert.ok(wordsInput, 'words input exists')
+  const wordInput = nodes.find((node) => node.type === 'input' && node.props.placeholder === 'card.editExample.wordInput')
+  assert.ok(wordInput, 'word input exists')
   const btn = nodes.find((node) => node.type === 'button' && node.props.title === 'currentWord.tip')
-  assert.ok(btn, 'get-current-word button next to the words input')
+  assert.ok(btn, 'get-current-word button next to the word input')
   assert.match(textOf(btn), /currentWord\.btn/)
+  // 默认真写 + 同时重写 AINote + 缺译文用模型翻译，三个勾选都在。
+  for (const tip of ['card.editExample.commitTip', 'card.editExample.ainoteTip', 'card.editExample.translateTip']) {
+    assert.ok(nodes.find((node) => node.type === 'input' && node.props.title === tip), `${tip} checkbox exists`)
+  }
+})
+
+test('sentence edit result lists the final sentences and the changed fields', () => {
+  const tree = components.SentenceEditResult({
+    t,
+    value: {
+      ok: true,
+      commit: true,
+      verified: true,
+      noteId: 1621392136371,
+      result: {
+        changed: ['Sentence', 'Sentence HTML'],
+        sentences: [
+          { index: 1, jp: 'その間に彼は居なくなっていました。', cn: '与此同时，他却消失了。', audio: 'a.mp3', needTts: false, translated: false },
+          { index: 2, jp: '救急センターでは、夜間でも急患を受け入れている。', cn: '急救中心夜间也接诊。', audio: 'b.mp3', needTts: true, translated: true },
+        ],
+        audio: { made: ['b.mp3'] },
+        backup: 'data/writeback/x.json',
+      },
+    },
+  })
+  const text = textOf(tree)
+  assert.match(text, /1621392136371/)
+  assert.match(text, /Sentence、Sentence HTML/)
+  assert.match(text, /救急センター/)
+  assert.match(text, /data\/writeback\/x\.json/)
+})
+
+test('sentence edit failure shows the real reason instead of a bare 失败', () => {
+  // 2026-11-22 的实际故障：Host 漏传 --note-id → argparse 退出码 2、stdout 没有
+  // JSON → 面板只显示「失败 · noteId」，用户根本不知道该改什么。
+  const tree = components.SentenceEditResult({
+    t,
+    value: {
+      ok: false,
+      commit: true,
+      noteId: 1621392074785,
+      exitCode: 2,
+      result: null,
+      output: 'usage: sentence_edit.py apply [-h] --note-id NOTE_ID --spec SPEC\n\n'
+        + 'sentence_edit.py apply: error: the following arguments are required: --note-id',
+    },
+  })
+  const text = textOf(tree)
+  assert.match(text, /card\.editExample\.failed/)
+  assert.match(text, /--note-id/, 'failure detail is rendered')
+})
+
+test('auto pick appends when there is room and replaces the last sentence when full', () => {
+  const cand = { jp: '彼はその間に何かをしていた。', ruby: '<ruby>間<rt>かん</rt></ruby>' }
+  const one = [{ jp: 'その間。', cn: '那期间。', ruby: 'old', audio: 'a.mp3' }]
+  const appended = components.withAutoSentence(one, cand, 2)
+  assert.equal(appended.length, 2)
+  assert.deepEqual(appended[1], { jp: cand.jp, cn: '', ruby: cand.ruby, audio: '' })
+  assert.equal(appended[0].audio, 'a.mp3', 'untouched sentence keeps its audio')
+
+  const two = one.concat([{ jp: '会社の文。', cn: '公司。', ruby: 'r2', audio: 'b.mp3' }])
+  const replaced = components.withAutoSentence(two, cand, 2)
+  assert.equal(replaced.length, 2, 'still two sentences (card limit)')
+  assert.equal(replaced[0].jp, 'その間。')
+  assert.equal(replaced[1].jp, cand.jp, 'last sentence replaced by the auto pick')
+  assert.equal(replaced[1].audio, '')
+
+  assert.equal(components.withAutoSentence(one, null, 2), null)
+  assert.equal(components.withAutoSentence(one, { jp: '' }, 2), null)
+})
+
+test('auto reason codes are translated and lastOutputLine picks the real error line', () => {
+  const reason = components.autoReasonText(t, 'no-target 3 / too-similar 1')
+  assert.match(reason, /card\.editExample\.autoTarget 3/)
+  assert.match(reason, /card\.editExample\.autoSimilar 1/)
+  assert.equal(components.autoReasonText(t, ''), '')
+  assert.equal(
+    components.lastOutputLine('usage: x\n\n  error: --note-id required  \n'),
+    'error: --note-id required',
+  )
 })
 
 test('card-fix panel has a get-current-word button next to the word input', () => {
@@ -693,4 +910,78 @@ test('card-fix panel renders audio and field generation results', () => {
   const text = textOf(tree)
   assert.match(text, /① お客様＝客人…/)
   assert.match(text, /result\.committed/)
+})
+
+test('edit-example card renders the sentence editor once a draft is loaded', () => {
+  // 用一次性 useState 队列把组件渲染成「已载入一张两句卡 + 已列 Jisho 候选」的状态，
+  // 覆盖 draft != null 的分支（真实浏览器里这些分支只在查询成功后才出现）。
+  const lookupValue = {
+    ok: true,
+    cards: [{
+      noteId: 1621392136371,
+      word: '間',
+      sentence: 'その間に彼は居なくなっていました。',
+      deckName: '0-日本语学习::1-核心6000',
+      modelName: 'Japanese Vocabulary',
+    }],
+  }
+  const draftValue = {
+    noteId: 1621392136371,
+    word: '間',
+    reading: 'かん',
+    max: 2,
+    sentences: [
+      { jp: 'その間に彼は居なくなっていました。', cn: '与此同时，他却消失了。', ruby: '<ruby>間<rt>かん</rt></ruby>', audio: 'a.mp3' },
+      { jp: '会社の長期休業制度を利用して、フランスに1年間留学した。', cn: '', ruby: '', audio: '' },
+    ],
+  }
+  const jishoValue = {
+    ok: true,
+    max: 2,
+    // 自动挑选的结果：面板据此预选中，手选只是可选项。
+    autoIndex: 1,
+    autoReason: '',
+    candidates: [
+      { index: 1, jp: '救急センターでは、夜間でも急患を受け入れている。', source: 'Jreibun', len: 24, rubyOk: true, hasTarget: true, en: 'The ER accepts patients at night.' },
+      { index: 2, jp: '会議は1時間で終わる予定だった。', source: 'Tatoeba', len: 15, rubyOk: false, hasTarget: true, en: 'The meeting was to end in an hour.' },
+    ],
+  }
+  const queue = ['間', lookupValue, 0, draftValue, jishoValue, 0, '', true, true, true]
+  let index = 0
+  const original = React.useState
+  React.useState = (init) => {
+    const value = index < queue.length ? queue[index] : (typeof init === 'function' ? init() : init)
+    index += 1
+    return [value, () => {}]
+  }
+  let tree
+  try {
+    tree = components.EditExampleCard({ t, call: () => Promise.resolve(null), busy: '', results: {}, tabbed: true })
+  } finally {
+    React.useState = original
+  }
+  const nodes = nodesOf(tree)
+  const textareas = nodes.filter((node) => node.type === 'textarea')
+  assert.equal(textareas.length, 2, 'two sentence editors')
+  assert.equal(textareas[1].props.value, '会社の長期休業制度を利用して、フランスに1年間留学した。')
+  assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.up'))
+  assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.down'))
+  assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.remove'))
+  const save = nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.saveTip')
+  assert.ok(save, 'save button exists')
+  assert.equal(save.props.disabled, false)
+  const text = textOf(tree)
+  assert.match(text, /救急センター/)
+  assert.match(text, /card\.editExample\.replace/)
+  assert.match(text, /card\.editExample\.append/)
+  // 自动选句是默认：有「自动挑一句」按钮，自动挑中的那条带标记、提示里点名第几条。
+  assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.autoTip'),
+    'auto pick button exists')
+  assert.match(text, /card\.editExample\.autoBadge/)
+  assert.match(text, /card\.editExample\.autoHint/)
+  // 译文空着的那句给出提示（保存时会走模型翻译或手填）。
+  assert.match(text, /card\.editExample\.pendingCn/)
+  // 两句卡：追加按钮被禁用（上限 2）。
+  const append = nodes.find((node) => node.type === 'button' && textOf(node) === 'card.editExample.append')
+  assert.equal(append.props.disabled, true)
 })
