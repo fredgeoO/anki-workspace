@@ -24,6 +24,7 @@
     python code\\execution\\sentence_edit.py jisho --note-id 1621392136371 --json
     python code\\execution\\sentence_edit.py apply --note-id 1621392136371 --spec temp\\spec.json --json
     python code\\execution\\sentence_edit.py apply --note-id 1621392136371 --spec temp\\spec.json --commit
+    python code\\execution\\sentence_edit.py audio --note-id 1621392136371 --index 2 --commit
 
 ``--spec`` 的形状（``sentences`` 的顺序就是卡上的显示顺序）::
 
@@ -38,6 +39,11 @@
 ``autoReason``：自动挑选与 ``core6000`` 的 ``gen`` **同一份规则**（振假名结构、真含
 目标词、句长、与第一句相似度），面板据此把「自动挑的那句」预选中——手选例句只是
 可选项，不是必经步骤。
+
+``audio`` 只重做配音、不动句子：按句子**现在的文本**重新合成 mp3，覆盖媒体库里的
+同名文件（``[sound:]`` 引用不变，所以卡片字段通常一个都不改）。``--index`` 选句子
+（``all`` / ``2`` / ``1,2``，默认全部）。这正是「句子没变、但 mp3 读错了/想重录」
+的入口——``apply`` 对没改的句子一律沿用旧音频，不会重配。
 
 退出码：0 成功（演练也算）｜1 失败｜2 输入的 spec 不合格（一个字段都不写）。
 """
@@ -336,6 +342,70 @@ def synth_audio(note_id, plan, quiet=False):
 
 
 # ============================================================================
+# 重新生成音频（句子文本不变，只重做 mp3）
+# ============================================================================
+def parse_sentence_indexes(spec, count):
+    """``all`` / ``2`` / ``1,2`` → 1 起的句子序号列表；越界或非法值直接报 SpecError。"""
+    text = str('all' if spec is None else spec).strip().lower()
+    if text in ('', 'all', '*'):
+        return list(range(1, count + 1))
+    picks = []
+    for part in re.split(r'[,\s]+', text):
+        if part == '':
+            continue
+        if not part.isdigit():
+            raise SpecError('--index 只能是 all 或句子序号（1、2）')
+        n = int(part)
+        if n < 1 or n > count:
+            raise SpecError('第 %d 句不存在（这张卡有 %d 句）' % (n, count))
+        if n not in picks:
+            picks.append(n)
+    if not picks:
+        raise SpecError('--index 至少要选一句')
+    return picks
+
+
+def regenerate_audio(plan, commit=True, quiet=False):
+    """按句子现在的文本重新合成 mp3，覆盖媒体库同名文件。
+
+    与 ``synth_audio`` 的区别：**不看媒体库有没有同名文件**——这个动作的语义就是
+    「重做」，所以每次都真合成，``commit`` 时用 ``delete_existing=True`` 覆盖。
+    单句失败不挡其它句（失败清单交给调用方决定写不写字段）。
+    """
+    import edge_tts_min as TTS
+    os.makedirs(AUDIO_DIR, exist_ok=True)
+    made, failed = [], []
+    for p in plan:
+        name = p['audio']
+        path = os.path.join(AUDIO_DIR, name)
+        try:
+            data = TTS.synth(CE.plain(p['jp']), voice=VOICE)
+            if not data or len(data) < MIN_MP3_BYTES:
+                raise RuntimeError('合成返回空音频（%d 字节）' % len(data or 0))
+            with open(path, 'wb') as fh:
+                fh.write(data)
+            p['bytes'] = len(data)
+            if commit:
+                AK.store_media_file(name, path=path, delete_existing=True)
+            made.append(name)
+        except Exception as exc:                    # noqa: BLE001  单句失败不挡其它句
+            failed.append({'index': p['index'], 'audio': name, 'error': str(exc)})
+            if not quiet:
+                print('  ✗ 配音失败 %s：%s' % (name, exc), file=sys.stderr)
+    return made, failed
+
+
+def audio_field_for(card, names):
+    """按句子顺序拼 ``Sentence Audio``；序号有空档就返回 None（拼了会错位）。"""
+    seq = [names.get(i) or s['audio'] for i, s in enumerate(card['sentences'], 1)]
+    while seq and not seq[-1]:
+        seq.pop()
+    if not seq or any(not n for n in seq):
+        return None
+    return ''.join('[sound:%s]' % n for n in seq)
+
+
+# ============================================================================
 # 子命令
 # ============================================================================
 def emit(payload):
@@ -483,6 +553,85 @@ def cmd_apply(args):
     return 0 if rep['ok'] else 1
 
 
+def cmd_audio(args):
+    card = read_card(args.note_id)
+    if not card['sentences']:
+        raise SpecError('卡上没有例句，没法配音')
+    picks = parse_sentence_indexes(args.index, len(card['sentences']))
+    names = {}
+    plan = []
+    for i, s in enumerate(card['sentences'], 1):
+        name = s['audio']
+        if not name and i in picks:
+            name = audio_name(card['noteId'], s['jp'])
+        names[i] = name
+        if i in picks:
+            plan.append({'index': i, 'jp': s['jp'], 'audio': name,
+                         'existed': bool(s['audio']), 'bytes': 0})
+    # 句子音频按顺序对齐 [sound:…]；新句前若还有句子没有音频，拼进去会错位。
+    need_field = audio_field_for(card, names)
+    fresh = [p for p in plan if not p['existed']]
+    if fresh and need_field is None:
+        raise SpecError('第 %d 句前面还有句子没有音频，直接拼会打乱按顺序对齐；'
+                        '请先用「保存例句」保存一次再重配' % fresh[0]['index'])
+    before_field = card['fields'].get(F_AUDIO, '')
+    field_changed = need_field is not None and need_field != before_field
+
+    print('重新合成 %d 句的音频（%s）%s'
+          % (len(plan), '、'.join(str(p['index']) for p in plan),
+             '，并更新 Sentence Audio' if field_changed else ''),
+          file=sys.stderr)
+    for p in plan:
+        print('  %d. %s ｜ %s%s'
+              % (p['index'], p['jp'], p['audio'],
+                 '' if p['existed'] else '（新音频名）'), file=sys.stderr)
+
+    made, failed = regenerate_audio(plan, commit=args.commit)
+    rep = {'ok': True, 'backup': '', 'bad': {}, 'count': 0}
+    changed = []
+    if field_changed and not failed:
+        rep = WB.write_fields({card['noteId']: {F_AUDIO: need_field}},
+                              commit=args.commit, label='sentence-audio', quiet=True)
+        changed = [F_AUDIO]
+    verified = False
+    if args.commit and not failed:
+        # 逐个回读媒体库：换掉的是同名文件，卡片引用不变，靠这里确认上传成功。
+        verified = all(p['audio'] in set(AK.media_names(p['audio']) or []) for p in plan)
+
+    ok = rep['ok'] and not failed
+    payload = {
+        'ok': ok,
+        'noteId': card['noteId'],
+        'word': card['word'],
+        'reading': card['reading'],
+        'commit': bool(args.commit),
+        'index': picks,
+        'n': len(plan),
+        'error': ('有句子配音失败，未写库' if failed else ''),
+        'sentences': [{k: p[k] for k in ('index', 'jp', 'audio', 'existed', 'bytes')}
+                      for p in plan],
+        'audio': {'made': made, 'failed': failed},
+        'changed': changed,
+        'fieldChanged': bool(changed),
+        'before': {F_AUDIO: before_field},
+        'after': {F_AUDIO: need_field if need_field is not None else before_field},
+        'backup': rep.get('backup', ''),
+        'bad': rep.get('bad', {}),
+        'verified': verified,
+    }
+    if failed:
+        print('❌ 有句子配音失败，未写库（避免字段引用不存在的音频）', file=sys.stderr)
+    elif not args.commit:
+        print('演练：已合成 %d 个 mp3 到工作区，未上传媒体库、未写库。' % len(made),
+              file=sys.stderr)
+    else:
+        print('已重新生成 %d 句音频并覆盖媒体库同名文件%s。'
+              % (len(made), '；Sentence Audio 已写并回读' if changed else ''),
+              file=sys.stderr)
+    emit(payload)
+    return 0 if ok else 1
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog='sentence_edit.py',
                                  description='改一张卡上的例句（替换/新增/排序/删除 + 振假名 + 译文 + 配音）')
@@ -513,6 +662,14 @@ def build_parser():
     p.add_argument('--api-key', default=None, help='api key')
     p.add_argument('--json', action='store_true')
     p.set_defaults(func=cmd_apply)
+
+    p = sub.add_parser('audio', help='按句子现有文本重新生成音频（覆盖同名 mp3，默认演练）')
+    p.add_argument('--note-id', type=int, required=True)
+    p.add_argument('--index', default='all',
+                   help='要重配的句子：all（默认）/ 2 / 1,2')
+    p.add_argument('--commit', action='store_true', help='真上传媒体库并写回字段（备份 + 回读）')
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(func=cmd_audio)
     return ap
 
 

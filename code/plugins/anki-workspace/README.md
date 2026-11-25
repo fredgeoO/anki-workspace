@@ -151,7 +151,15 @@ doctor：提示（exit 2；通过 6 / 提示 8 / 阻塞 0）；✓ 可开工…
   （与「卡片修正」同一套 `card-lookup`；只有一张时自动载入，绝不替用户挑一张就写）。
   载入后：
   - 上方是这张卡的**例句列表**（① / ②）：每句一个 textarea（可手改原文与译文）、
-    音频标签、↑ ↓ 调显示顺序、✕ 删除（至少留一句）；最下面「保存例句」。
+    音频标签、**「重新生成音频」按钮**、↑ ↓ 调显示顺序、✕ 删除（至少留一句）；
+    最下面「保存例句」。
+    「重新生成音频」走 `sentence_edit.py audio`（`sentence-audio` API）：按这句**现在的
+    文本**用 edge-TTS 重新合成 mp3、覆盖媒体库同名文件，`[sound:]` 引用不变，所以句子 /
+    振假名 / 译文一个都不动，也不用点保存——这是「句子没改、但配音想重做」的入口
+    （「保存例句」对没改的句子一律沿用旧音频，不会重配）。「真写库」默认勾选；取消勾选
+    只合成到工作区、不上传媒体库也不写库（TTS 仍真跑，好提前发现合成失败）。句子上还
+    没有音频名时会补一个新名字并写回 `Sentence Audio`（写前备份、写后回读）；如果它前面
+    的句子还没有音频，按顺序拼会错位，脚本直接拒绝并提示先保存一次。
   - 中间是 **Jisho 真实例句**区：点「列 Jisho 候选」（`sentence-jisho`，只读、不调
     模型，与补第二句共用 `data/core6000/jisho/<noteId>.json` 缓存）→ 列出编号 /
     字数 / 来源 / 英文 / 原文（振假名不合格、不含目标词的会标 ⚠️）。
@@ -253,7 +261,10 @@ doctor：提示（exit 2；通过 6 / 提示 8 / 阻塞 0）；✓ 可开工…
   `sentence-apply`（入参 `{ noteIds, sentences, commit,
   translateMissing?, llmModel?, llmProfile? }`，把 spec 落到 `temp/sentence_edit_*.json`
   再跑 `sentence_edit.py apply --note-id <noteId> --spec …`；默认真写。失败时返回
-  `error`（spec 被拒的原因，或 stdout 没 JSON 时 stderr 最后一行），面板显示成红字）。
+  `error`（spec 被拒的原因，或 stdout 没 JSON 时 stderr 最后一行），面板显示成红字）；
+  `sentence-audio`（入参 `{ noteIds, index: 'all'|2|'1,2', commit }`，跑
+  `sentence_edit.py audio --note-id <noteId> [--index …] [--commit]`；默认真写，
+  只重做 mp3、不碰句子字段）。
 - 只读方法 `current-word`（无入参）：走 `anki_api.py gui-current-word --json` →
   AnkiConnect `guiCurrentCard`，返回 `{ found, word, deckName, template }`，供
   「获取当前单词」按钮填两个单词输入框；不在复习模式 `found:false`、退出码仍 0。

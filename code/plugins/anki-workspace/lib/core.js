@@ -696,6 +696,39 @@ export function buildSentenceSpec(noteId, sentences, limit = SENTENCE_EDIT_MAX) 
 }
 
 /**
+ * 重新生成例句音频：`sentence_edit.py audio`（只重做 mp3，句子/振假名/译文一个都不动）。
+ *
+ * 与 `apply` 的区别：音频名沿用卡上现有的 `[sound:]` 文件名并**覆盖媒体库同名文件**，
+ * 所以卡片字段通常一个都不变，也不该走「文本没变就沿用旧音频」那条规则——这正是
+ * 「句子没改、但配音想重做」的入口。
+ */
+export function buildSentenceAudioArgv(noteId, opts = {}) {
+  const argv = ['code/execution/sentence_edit.py', 'audio',
+    '--note-id', String(noteId), '--json']
+  const index = String(opts.index ?? 'all').trim()
+  if (index !== '' && index.toLowerCase() !== 'all') argv.push('--index', index)
+  if (opts.commit === true) argv.push('--commit')
+  return argv
+}
+
+/**
+ * 句子序号入参归一化（纯函数）：`all` / `2` / `1,2` / `1 2` → `{ index: '2' }`。
+ * 范围（这张卡到底有几句）留给 Python 判断；这里只挡明显不是序号串的输入。
+ */
+export function normalizeSentenceIndexSpec(value) {
+  const text = String(value ?? 'all').trim().replace(/、/g, ',')
+  if (text === '' || /^(all|\*)$/i.test(text)) return { index: 'all' }
+  if (!/^\d+([,\s]+\d+)*$/.test(text)) {
+    return { error: '句子序号只能是 all 或 1、2（用逗号或空格分隔）' }
+  }
+  const picks = text.split(/[,\s]+/).filter(Boolean).map(Number)
+  if (picks.some((n) => !Number.isSafeInteger(n) || n < 1)) {
+    return { error: '句子序号从 1 起（all 表示全部）' }
+  }
+  return { index: picks.join(',') }
+}
+
+/**
  * 卡片修正 · 候选整理（纯函数）：`anki_api.py notes --json --cards` 的 rows →
  * 面板可直接渲染的候选卡，`noteIds` 与 `cards` 一一对应。
  *
@@ -1831,6 +1864,50 @@ export function createRuntime(ctx, config = {}) {
     }
   }
 
+  /**
+   * 修改例句 · 重新生成例句音频：`sentence_edit.py audio`。
+   *
+   * 只重做 mp3：按句子**现在的文本**重新合成、覆盖媒体库同名文件，句子 / 振假名 /
+   * 译文一个都不动（卡片 `[sound:]` 引用不变，所以通常不写字段）。`index` 选句子：
+   * `all`（默认）/ `2` / `1,2`。默认真写（`commit !== false`）；`commit=false` 只
+   * 合成到工作区、不上传媒体库也不写库。
+   */
+  async function sentenceRegenAudio(args, agent, signal) {
+    const ids = normalizeNoteIds(args?.noteIds ?? args?.noteId)
+    if (ids.length === 0) return { ok: false, error: '需要 noteId' }
+    const spec = normalizeSentenceIndexSpec(args?.index)
+    if (spec.error !== undefined) return { ok: false, error: spec.error }
+    const root = await resolveRoot(agent)
+    const commit = args?.commit !== false
+    const r = await run(root, buildSentenceAudioArgv(ids[0], { index: spec.index, commit }), {
+      timeoutMs: 10 * 60_000,
+      signal,
+    })
+    const parsed = extractJson(r.stdout)
+    const ok = r.exitCode === 0 && parsed !== null && parsed.ok !== false
+    const failure = parsed === null ? lastLine(r.stderr) : String(parsed?.error ?? '')
+    return {
+      ok,
+      root,
+      noteId: ids[0],
+      commit,
+      index: Array.isArray(parsed?.index) ? parsed.index : [],
+      result: parsed,
+      exitCode: r.exitCode,
+      timedOut: r.timedOut,
+      durationMs: r.durationMs,
+      error: ok ? undefined : (failure || undefined),
+      verified: commit && ok && parsed?.verified === true,
+      parseError: parsed === null && r.exitCode === 0 ? '输出里没有可解析的 JSON' : null,
+      output: tail(parsed === null ? combineOutput(r.stdout, r.stderr) : r.stderr, 8000),
+      note: commit
+        ? (ok
+          ? '已重新合成音频并覆盖媒体库同名文件（卡片引用不变），回读媒体库确认在位。'
+          : '配音失败，看 output 定位（未写库）。')
+        : '演练（commit=false）：只合成到工作区，未上传媒体库、未写库。',
+    }
+  }
+
   async function wordAudio(args, agent, signal) {
     const word = typeof args?.word === 'string' ? args.word.trim() : ''
     if (word === '') {
@@ -2003,6 +2080,7 @@ export function createRuntime(ctx, config = {}) {
     sentenceShow,
     sentenceJisho,
     sentenceApply,
+    sentenceRegenAudio,
     monthlyReportInfo,
     readMonthlyReport,
   }

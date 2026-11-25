@@ -306,9 +306,14 @@ def _dedupe_key(text):
     return re.sub(r'[\s。、，．.!?！？「」『』（）()\[\]【】]', '', text)
 
 
+# 例句长度偏好：离 TARGET_CHARS 越近加分越多（最多 +25）。
+# 2026-11-25 由 22 调到 14——22 字对学习例句偏长，短句排不上去。
+TARGET_CHARS = 14
+
+
 def _score(match, source, chars):
     return (MATCH_SCORE[match] + SOURCE_SCORE.get(source, 0)
-            + max(0, 25 - abs(chars - 22)))
+            + max(0, 25 - abs(chars - TARGET_CHARS)))
 
 
 def filter_entries(entries, word, reading, lex, args):

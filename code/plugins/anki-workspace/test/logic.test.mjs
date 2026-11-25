@@ -7,6 +7,7 @@ import {
   buildCoverArgs,
   buildSeasonNewArgs,
   buildSentenceApplyArgv,
+  buildSentenceAudioArgv,
   buildSentenceJishoArgv,
   buildSentenceShowArgv,
   buildSentenceSpec,
@@ -23,6 +24,7 @@ import {
   normalizeLlmModels,
   normalizeNoteIds,
   normalizeRelPath,
+  normalizeSentenceIndexSpec,
   parseAnkiCheck,
   parseDoctor,
   parseWordAudioCandidates,
@@ -593,6 +595,28 @@ test('sentence edit argv builders target sentence_edit.py and keep flags on the 
   assert.equal(commit.includes('--translate-missing'), true)
   assert.equal(commit[commit.indexOf('--note-id') + 1], '42')
   assert.equal(commit[commit.indexOf('--spec') + 1], 'temp/x.json')
+})
+
+test('sentence audio regen targets sentence_edit.py audio and normalises the sentence index', () => {
+  assert.deepEqual(buildSentenceAudioArgv(42), [
+    'code/execution/sentence_edit.py', 'audio', '--note-id', '42', '--json',
+  ])
+  const one = buildSentenceAudioArgv(42, { index: '2', commit: true })
+  assert.equal(one[one.indexOf('--index') + 1], '2')
+  assert.equal(one.includes('--commit'), true)
+  // all 不传 --index：Python 侧默认就是全部，少一个参数少一处漂移。
+  assert.equal(buildSentenceAudioArgv(42, { index: 'all' }).includes('--index'), false)
+  assert.equal(buildSentenceAudioArgv(42, { index: '' }).includes('--index'), false)
+  const both = buildSentenceAudioArgv(42, { index: '1,2' })
+  assert.equal(both[both.indexOf('--index') + 1], '1,2')
+
+  assert.deepEqual(normalizeSentenceIndexSpec(undefined), { index: 'all' })
+  assert.deepEqual(normalizeSentenceIndexSpec('ALL'), { index: 'all' })
+  assert.deepEqual(normalizeSentenceIndexSpec(2), { index: '2' })
+  assert.deepEqual(normalizeSentenceIndexSpec(' 2、1 '), { index: '2,1' })
+  assert.match(normalizeSentenceIndexSpec('第二句').error, /all|序号/)
+  assert.match(normalizeSentenceIndexSpec('0').error, /从 1 起/)
+  assert.match(normalizeSentenceIndexSpec('1;2').error, /all|序号/)
 })
 
 test('buildSentenceSpec keeps order, trims fields, drops empty rows and caps at two', () => {

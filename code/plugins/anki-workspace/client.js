@@ -108,6 +108,12 @@ window.__ModuleLoader__.load({
       'card.editExample.backup': 'Backup',
       'card.editExample.tts': 'needs new audio',
       'card.editExample.translated': 'model translation',
+      'card.editExample.regenAudio': 'Regenerate audio',
+      'card.editExample.regenAudioTip': 'Re-synthesise this sentence\'s audio from its current text (edge-TTS ja-JP-NanamiNeural) and overwrite the same media file. The [sound:] reference on the card stays the same, so the sentence, ruby and translation are untouched — no need to save. With "Write to Anki" unticked it only synthesises a local copy and uploads nothing.',
+      'card.editExample.audioResult': 'Audio regeneration',
+      'card.editExample.audioVerified': 'media read-back OK',
+      'card.editExample.audioNone': 'No sentence returned',
+      'card.editExample.audioNew': 'new audio',
       'currentWord.btn': 'Get current word',
       'currentWord.tip': 'Read the Word field of the card Anki is showing right now (guiCurrentCard) and fill it into this input. Anki must be in review mode.',
       'currentWord.none': 'Anki has no card on screen — it only counts as "on screen" in the reviewer (Browse / stats / editor windows don\'t). Switch Anki to the reviewer, then click again. Losing Windows focus to this panel does NOT break it.',
@@ -572,6 +578,12 @@ window.__ModuleLoader__.load({
       'card.editExample.backup': '备份',
       'card.editExample.tts': '需重新配音',
       'card.editExample.translated': '模型翻译',
+      'card.editExample.regenAudio': '重新生成音频',
+      'card.editExample.regenAudioTip': '按这句现在的文本用 edge-TTS（ja-JP-NanamiNeural）重新合成 mp3，覆盖媒体库同名文件；卡片上的 [sound:] 引用不变，句子 / 振假名 / 译文都不动，也不用点「保存例句」。取消勾选「真写库」时只在本机合成一份、不上传媒体库。',
+      'card.editExample.audioResult': '重新生成音频结果',
+      'card.editExample.audioVerified': '媒体库回读通过',
+      'card.editExample.audioNone': '没有返回句子',
+      'card.editExample.audioNew': '新音频',
       'currentWord.btn': '获取当前单词',
       'currentWord.tip': '读取 Anki 复习界面正在显示的卡片的 Word 字段（guiCurrentCard），填进这个输入框。需要 Anki 处于复习模式。',
       'currentWord.none': 'Anki 当前界面没有卡：只有「复习界面」正在显示的卡才算，浏览列表 / 统计页 / 编辑弹窗都不算。把 Anki 切到复习窗口再点一次即可——注意：焦点被这个面板抢走不影响取词，不用一直盯着 Anki。',
@@ -2334,6 +2346,9 @@ window.__ModuleLoader__.load({
       const [commit, setCommit] = React.useState(true)
       const [withAinote, setWithAinote] = React.useState(true)
       const [translate, setTranslate] = React.useState(true)
+      // 正在重配音频的句子序号（1 起；0 = 没有）。busy 只有一个键，
+      // 用它让「重新生成音频」的转圈只出现在被点的那一句上。
+      const [audioAt, setAudioAt] = React.useState(0)
 
       const anyRunning = busy !== ''
       const runningLookup = busy === 'card-lookup'
@@ -2341,7 +2356,9 @@ window.__ModuleLoader__.load({
       const runningJisho = busy === 'sentence-jisho'
       const runningApply = busy === 'sentence-apply'
       const runningAinote = busy === 'card-fix-ainote'
-      const running = runningLookup || runningShow || runningJisho || runningApply || runningAinote
+      const runningAudio = busy === 'sentence-audio'
+      const running = runningLookup || runningShow || runningJisho || runningApply
+        || runningAinote || runningAudio
       const cards = lookup && Array.isArray(lookup.cards) ? lookup.cards : []
       const safeIndex = cards.length > 0 ? Math.min(Math.max(cardIndex, 0), cards.length - 1) : 0
       const needsPick = cards.length > 1
@@ -2500,8 +2517,41 @@ window.__ModuleLoader__.load({
         if (commit) await loadCard(target.noteId)
       }
 
+      // 「重新生成音频」：只重做这一句的 mp3（覆盖媒体库同名文件），句子与字段都不动，
+      // 所以不走 doSave、也不需要勾「真写库」之外的东西。成功后把草稿里的音频名同步成
+      // 后端返回值（同名文件被覆盖时名字不变；新补的句子会拿到新名字）。
+      const regenAudio = async (index) => {
+        if (draft == null) return
+        setAudioAt(index)
+        try {
+          const value = await call('sentence-audio', 'sentence-audio', {
+            noteIds: String(draft.noteId),
+            index: String(index),
+            commit,
+          }, 'sentence-audio')
+          if (value == null || value.ok !== true) return
+          const rows = value.result && Array.isArray(value.result.sentences)
+            ? value.result.sentences : []
+          if (rows.length === 0) return
+          setDraft((prev) => {
+            if (prev == null) return prev
+            const next = prev.sentences.slice()
+            for (const row of rows) {
+              const at = Number(row.index) - 1
+              if (at >= 0 && at < next.length && row.audio) {
+                next[at] = Object.assign({}, next[at], { audio: row.audio })
+              }
+            }
+            return Object.assign({}, prev, { sentences: next })
+          })
+        } finally {
+          setAudioAt(0)
+        }
+      }
+
       const applyValue = results ? results['sentence-apply'] : null
       const ainoteValue = results ? results['card-fix-ainote'] : null
+      const audioValue = results ? results['sentence-audio'] : null
 
       return h('section', { className: 'anki-card' },
         tabbed ? null : h('h3', null, t('card.editExample.title')),
@@ -2597,6 +2647,14 @@ window.__ModuleLoader__.load({
                         value: s.audio || t('card.editExample.noAudio'),
                         dim: !s.audio,
                       }),
+                      h('button', {
+                        type: 'button',
+                        className: 'anki-btn',
+                        title: t('card.editExample.regenAudioTip'),
+                        disabled: anyRunning,
+                        onClick: () => regenAudio(i + 1),
+                      }, runningAudio && audioAt === i + 1
+                        ? t('common.working') : t('card.editExample.regenAudio')),
                       s.ruby
                         ? h(Badge, { tone: 'green' }, 'ruby')
                         : h(Badge, { tone: 'warn' }, t('card.editExample.noRuby')),
@@ -2732,6 +2790,9 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'anki-meta' }, t('card.editExample.saveHint'))),
           applyValue != null ? h(SentenceEditResult, { t, value: applyValue }) : null,
           ainoteValue != null ? h(CardFixResult, { t, value: ainoteValue }) : null,
+          audioValue != null && draft != null && audioValue.noteId === draft.noteId
+            ? h(SentenceAudioResult, { t, value: audioValue })
+            : null,
         ),
       )
     }
@@ -2778,6 +2839,64 @@ window.__ModuleLoader__.load({
                     (row.needTts ? ' · ' + t('card.editExample.tts') : '') +
                     (row.translated ? ' · ' + t('card.editExample.translated') : '') +
                     (row.audio ? ' · ' + row.audio : '')))
+              }))),
+        r && r.backup
+          ? h('div', { className: 'anki-meta' }, t('card.editExample.backup') + ': ' + r.backup)
+          : null,
+        value.output
+          ? h('details', null,
+              h('summary', null, t('card.editExample.output')),
+              h('pre', { className: 'anki-out' }, truncate(value.output, 6000)))
+          : null,
+      )
+    }
+
+    /**
+     * 修改例句 · 重新生成音频的结果：哪几句重配了、媒体库回读是否通过、
+     * 每句的 mp3 名与字节数；失败原因红字显示，脚本原始输出折叠在下面。
+     */
+    function SentenceAudioResult(props) {
+      const { t, value } = props
+      if (value == null) return null
+      const r = value.result || null
+      const failed = value.ok === false || (value.exitCode != null && value.exitCode !== 0)
+      const bits = []
+      bits.push(failed ? t('card.editExample.failed')
+        : (value.commit === false ? t('result.dryRun') : t('result.committed')))
+      if (value.noteId) bits.push('noteId: ' + value.noteId)
+      const indexes = r && Array.isArray(r.index) ? r.index : []
+      if (indexes.length > 0) bits.push(t('card.editExample.sentences') + ': ' + indexes.join('、'))
+      if (value.verified) bits.push(t('card.editExample.audioVerified'))
+      const failDetail = failed
+        ? (value.error || (r && r.error) || value.parseError || lastOutputLine(value.output))
+        : ''
+      const rows = r && Array.isArray(r.sentences) ? r.sentences : []
+      const failureRows = r && r.audio && Array.isArray(r.audio.failed) ? r.audio.failed : []
+      return h('div', { className: 'anki-result' },
+        h('div', { className: 'anki-meta' }, bits.join(' · ')),
+        failed && failDetail
+          ? h('div', { className: 'anki-fail' }, failDetail)
+          : null,
+        failureRows.length > 0
+          ? h(ResultSection, { title: t('card.editExample.failed') },
+              h('div', { className: 'anki-rows' }, failureRows.map(function (row, index) {
+                return h('div', { className: 'anki-fixprev', key: 'afail' + index },
+                  h('div', { className: 'anki-meta' },
+                    '#' + row.index + ' · ' + (row.audio || '') + ' · ' + (row.error || '')))
+              })))
+          : null,
+        rows.length === 0
+          ? h('div', { className: 'anki-meta' }, t('card.editExample.audioNone'))
+          : h(ResultSection, { title: t('card.editExample.audioResult') },
+              h('div', { className: 'anki-rows' }, rows.map(function (row, index) {
+                return h('div', { className: 'anki-fixprev', key: 'arow' + index },
+                  h('div', { className: 'anki-rowline' },
+                    h('b', null, String(row.index) + '. '),
+                    row.jp),
+                  h('div', { className: 'anki-meta' },
+                    (row.audio || '—') +
+                    (row.bytes ? ' · ' + row.bytes + ' B' : '') +
+                    (row.existed === false ? ' · ' + t('card.editExample.audioNew') : '')))
               }))),
         r && r.backup
           ? h('div', { className: 'anki-meta' }, t('card.editExample.backup') + ': ' + r.backup)
@@ -4616,6 +4735,7 @@ window.__ModuleLoader__.load({
         WordAudioCard: WordAudioCard,
         EditExampleCard: EditExampleCard,
         SentenceEditResult: SentenceEditResult,
+        SentenceAudioResult: SentenceAudioResult,
         CurrentWordButton: CurrentWordButton,
         CardFixCard: CardFixCard,
         FieldFixCard: FieldFixCard,

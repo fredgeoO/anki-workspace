@@ -606,6 +606,29 @@ class VocabIndex:
     def words_for_key(self, key):
         return self.key2words.get(norm(key), [])
 
+    def kana_twins(self, word):
+        """同读音的纯假名词条（汉字表记 ↔ 假名表记 是同一条词时的兜底）。
+
+        `居る`(素材池，未学) 与 `いる`(core6000，已学) 是同一个词，但索引里是两条。
+        只看命中的那条会把已经会的词当成新词再推荐一次，所以判定「学没学过」
+        时要把同读音的假名卡一并算上。
+        """
+        read = ''
+        for e in self.entries.get(word, ()):
+            if e.reading:
+                read = e.reading
+                break
+        if not read:
+            return []
+        return [w for w in self.kana2words.get(kata2hira(read), ()) if w != word]
+
+    def entries_with_twins(self, word):
+        """命中的词 + 同词异表记的卡：判定「学没学过」要看这一整组。"""
+        out = list(self.entries.get(word, ()))
+        for w in self.kana_twins(word):
+            out.extend(self.entries.get(w, ()))
+        return out
+
     def resolve(self, word):
         """把用户给的词（可能是活用形/表记变体）解析成 Anki 里的 canonical 词。"""
         key = norm(word)
@@ -775,14 +798,16 @@ def build_records(cues, index, min_occ=1, include_names=False,
     # 索引里卡的 type/queue 是检索集合推出来的；只给命中字幕的词补精确值
     # （due=新卡位置 也在这一步拿到，report 要显示它）
     index.refresh_cards([e.card_id for w in found
-                         for e in index.entries.get(w, ())])
+                         for e in index.entries_with_twins(w)])
 
     words, excluded = [], {'learned': [], 'suspended': []}
     filtered = {'names': 0, 'phrases': 0}
     for word, agg in found.items():
         if agg['occ'] < min_occ:
             continue
-        entries = index.entries[word]
+        # 同词异表记：`居る`(未学) 与 `いる`(已学) 是同一条词。只拿命中的那条判定，
+        # 会把已经会的词当成新词再推荐一次（与 jp_tok.match 那处同一类问题）。
+        entries = index.entries_with_twins(word)
         usable = [e for e in entries if not _bad_anki_pos(e.pos, include_phrases)]
         if not usable:
             filtered['phrases'] += 1

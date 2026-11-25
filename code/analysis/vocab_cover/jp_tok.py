@@ -160,16 +160,75 @@ class Vocabulary:
                 out.append(n)
         return tuple(out)
 
+    @staticmethod
+    def _deck_rank(e: dict) -> int:
+        """档位优先级：core6000 > 考级词汇 > 素材生词 > 无档位。"""
+        if e.get('core'):
+            return 0
+        if e.get('jlpt'):
+            return 1
+        if e.get('mined'):
+            return 2
+        return 3
+
+    @classmethod
+    def _entry_pref(cls, e: dict) -> tuple:
+        """同一个词有多条词表条目时挑哪一条：已学 > 成熟 > 高频档位。"""
+        return (1 if e.get('known') else 0, 1 if e.get('mature') else 0,
+                -cls._deck_rank(e))
+
+    @staticmethod
+    def _word_forms(e: dict) -> set:
+        """这条词表条目能证明的身份：表记 + 全部读音。"""
+        out = set()
+        for r in (e.get('readings') or []):
+            n = norm_word(r)
+            if n:
+                out.add(n)
+        s = norm_word(e.get('surface') or '')
+        if s:
+            out.add(s)
+        return out
+
+    @classmethod
+    def _same_word(cls, e1: dict, e2: dict) -> bool:
+        """能否证明两条条目是「同一个词的不同表记」（いる ↔ 居る）。
+
+        只认表记相同或读音相交；证明不了就维持先出现的那条，避免
+        かえる→帰る/変える 这类同音词互相冒充（与模块顶部「不建读音别名表」一致）。
+        """
+        return bool(cls._word_forms(e1) & cls._word_forms(e2))
+
     def match(self, morpheme) -> tuple:
-        """返回 (key, bucket, known, mature)，bucket 为 core6000/jlpt/mined/oov。"""
+        """返回 (key, bucket, known, mature)，bucket 为 core6000/jlpt/mined/oov。
+
+        同一个词在词表里可能有多条：`いる`（core6000，已学）与 `居る`（素材池，未学）。
+        Sudachi 的 normalized_form 先把假名折成汉字，只认第一个命中的键时
+        「居る」会把「いる」挡住，会的词被判成不会（实测覆盖率被低估约 6 个点）。
+        所以：在**同一个词的不同表记**之间优先取已学 / 成熟 / 高频档位的那条。
+        """
+        cands = []
+        seen = set()
         for k in self.lookup_keys(morpheme):
+            if k in seen:
+                continue
+            seen.add(k)
             e = self.words.get(k)
             if e is not None:
-                b = ('core6000' if e.get('core') else
-                     'jlpt' if e.get('jlpt') else
-                     'mined' if e.get('mined') else 'oov')
-                return k, b, e['known'], e['mature']
-        return '', 'oov', False, False
+                cands.append((k, e))
+        if not cands:
+            return '', 'oov', False, False
+        first = cands[0]
+        best = first
+        for cand in cands[1:]:
+            if (self._entry_pref(cand[1]) > self._entry_pref(best[1])
+                    and self._same_word(first[1], cand[1])):
+                best = cand
+        k, e = best
+        b = ('core6000' if e.get('core') else
+             'jlpt' if e.get('jlpt') else
+             'mined' if e.get('mined') else 'oov')
+        return k, b, bool(e['known']), bool(e['mature'])
 
     # ------------------------------------------------------------------ 切词
     def tokenize(self, text: str, decompose_oov: bool = True) -> list:

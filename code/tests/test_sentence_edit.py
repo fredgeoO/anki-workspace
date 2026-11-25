@@ -225,6 +225,76 @@ def test_jisho_payload():
         SE.emit = real_emit
 
 
+def test_audio_selection():
+    section('10. 重新生成音频：句子选择')
+    ok(SE.parse_sentence_indexes('all', 2) == [1, 2], 'all → 两句')
+    ok(SE.parse_sentence_indexes(None, 2) == [1, 2], 'None → 两句')
+    ok(SE.parse_sentence_indexes('2', 2) == [2], '只挑第二句')
+    ok(SE.parse_sentence_indexes(' 2 , 1 , 2 ', 2) == [2, 1], '逗号/空格分隔、按出现顺序去重')
+
+    for bad, why in (('3', '越界'), ('x', '非数字'), ('0', '0 不是句子序号')):
+        try:
+            SE.parse_sentence_indexes(bad, 2)
+        except SE.SpecError as exc:
+            ok(True, '%s 被拒绝（%s）' % (why, str(exc)[:30]))
+        else:
+            ok(False, '%s 应该被拒绝' % why)
+
+
+def test_audio_field():
+    section('11. Sentence Audio 拼装：按句子顺序，有空档就不拼')
+    card = SE.read_card(1621392136371)
+    ok(SE.audio_field_for(card, {}) == '[sound:%s][sound:%s]' % (A1, A2), '两句都有名字 → 按顺序拼')
+    ok(SE.audio_field_for(card, {2: 'x.mp3'}) == '[sound:%s][sound:x.mp3]' % A1, '换第二句的名字')
+    ok(SE.audio_field_for({'sentences': [{'audio': ''}, {'audio': A2}]}, {}) is None,
+       '第一句没音频 → None（拼了会错位）')
+    ok(SE.audio_field_for({'sentences': [{'audio': ''}, {'audio': ''}]}, {2: 'x.mp3'}) is None,
+       '中间有空档 → None')
+
+
+def test_regen_audio():
+    section('12. regenerate_audio：真合成、演练不上传、真写覆盖同名文件')
+    import types
+    plan = [{'index': 2, 'jp': S2, 'audio': A2, 'existed': True, 'bytes': 0}]
+    real_dir = SE.AUDIO_DIR
+    real_store = SE.AK.store_media_file
+    real_module = sys.modules.get('edge_tts_min')
+    tmp = os.path.join(_WS, 'temp', 'test_sentence_edit_audio')
+    os.makedirs(tmp, exist_ok=True)
+    uploaded = []
+    synth_calls = []
+    fake = types.ModuleType('edge_tts_min')
+
+    def fake_synth(text, voice=None):
+        synth_calls.append((text, voice))
+        return b'x' * 2048
+
+    fake.synth = fake_synth
+    try:
+        SE.AUDIO_DIR = tmp
+        sys.modules['edge_tts_min'] = fake
+        made, failed = SE.regenerate_audio(plan, commit=False)
+        ok(made == [A2] and failed == [], '演练也真合成（才能提前发现 TTS 坏了）')
+        ok(plan[0]['bytes'] == 2048, '回报合成字节数')
+        ok(uploaded == [], '演练不上传媒体库')
+        ok(synth_calls and synth_calls[-1][0] == S2 and synth_calls[-1][1] == SE.VOICE,
+           '按句子现在的文本、用固定音色合成')
+
+        SE.AK.store_media_file = lambda name, path=None, delete_existing=True: uploaded.append(
+            (name, delete_existing))
+        made, failed = SE.regenerate_audio(plan, commit=True)
+        ok(failed == [] and made == [A2], '真写成功')
+        ok(uploaded == [(A2, True)], '覆盖媒体库同名文件（deleteExisting=True）')
+        ok(os.path.getsize(os.path.join(tmp, A2)) == 2048, '本地 mp3 已落盘')
+    finally:
+        SE.AUDIO_DIR = real_dir
+        SE.AK.store_media_file = real_store
+        if real_module is None:
+            sys.modules.pop('edge_tts_min', None)
+        else:
+            sys.modules['edge_tts_min'] = real_module
+
+
 def main():
     textio.setup()
     install()
@@ -237,6 +307,9 @@ def main():
     test_helpers()
     test_auto_pick()
     test_jisho_payload()
+    test_audio_selection()
+    test_audio_field()
+    test_regen_audio()
     print()
     if FAILED:
         print('FAILED %d 项：' % len(FAILED))

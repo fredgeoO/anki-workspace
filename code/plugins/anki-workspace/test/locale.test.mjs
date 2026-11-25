@@ -199,6 +199,12 @@ test('edit-example tab is renamed to 修改例句 and its copy is translated', (
   assert.match(t('card.editExample.pickHint'), /替换/)
   assert.match(t('card.editExample.remove'), /删除/)
   assert.equal(t('card.editExample.audio'), '音频')
+  // 修改例句 tab 的「重新生成例句音频」功能（按现有文本重配 mp3，不动句子）。
+  assert.equal(t('card.editExample.regenAudio'), '重新生成音频')
+  assert.match(t('card.editExample.regenAudioTip'), /edge-TTS|覆盖/)
+  assert.match(t('card.editExample.regenAudioTip'), /\[sound:\]/)
+  assert.equal(t('card.editExample.audioResult'), '重新生成音频结果')
+  assert.match(t('card.editExample.audioVerified'), /回读/)
   // 旧「增加例句」的 key 不再出现（避免面板显示原始 key）。
   assert.equal(t('tabs.addExample'), 'tabs.addExample')
 })

@@ -828,6 +828,53 @@ test('sentence edit failure shows the real reason instead of a bare 失败', () 
   assert.match(text, /--note-id/, 'failure detail is rendered')
 })
 
+test('sentence audio result lists the regenerated files and the failed ones', () => {
+  const tree = components.SentenceAudioResult({
+    t,
+    value: {
+      ok: true,
+      commit: true,
+      verified: true,
+      noteId: 1621392119472,
+      result: {
+        index: [2],
+        sentences: [{
+          index: 2,
+          jp: 'あらかじめ電話をしておくべきでしたね。',
+          audio: 'core6000-1621392119472-sentence-2.mp3',
+          existed: true,
+          bytes: 20736,
+        }],
+        audio: { made: ['core6000-1621392119472-sentence-2.mp3'], failed: [] },
+      },
+    },
+  })
+  const text = textOf(tree)
+  assert.match(text, /1621392119472/)
+  assert.match(text, /core6000-1621392119472-sentence-2\.mp3/)
+  assert.match(text, /20736 B/)
+  assert.match(text, /card\.editExample\.audioVerified/)
+
+  const failed = components.SentenceAudioResult({
+    t,
+    value: {
+      ok: false,
+      commit: true,
+      noteId: 1,
+      exitCode: 1,
+      result: {
+        error: '有句子配音失败，未写库',
+        index: [2],
+        sentences: [],
+        audio: { made: [], failed: [{ index: 2, audio: 'x.mp3', error: 'EPIPE' }] },
+      },
+    },
+  })
+  const failedText = textOf(failed)
+  assert.match(failedText, /有句子配音失败/)
+  assert.match(failedText, /EPIPE/)
+})
+
 test('auto pick appends when there is room and replaces the last sentence when full', () => {
   const cand = { jp: '彼はその間に何かをしていた。', ruby: '<ruby>間<rt>かん</rt></ruby>' }
   const one = [{ jp: 'その間。', cn: '那期间。', ruby: 'old', audio: 'a.mp3' }]
@@ -967,6 +1014,12 @@ test('edit-example card renders the sentence editor once a draft is loaded', () 
   assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.up'))
   assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.down'))
   assert.ok(nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.remove'))
+  // 「重新生成例句音频」：每句一个按钮（句子没改也能重配 mp3），不写字段。
+  const regen = nodes.filter((node) => node.type === 'button'
+    && node.props.title === 'card.editExample.regenAudioTip')
+  assert.equal(regen.length, 2, '每句一个「重新生成音频」按钮')
+  assert.match(textOf(regen[1]), /card\.editExample\.regenAudio/)
+  assert.equal(regen[1].props.disabled, false, '空闲时可点（不受「保存例句」限制）')
   const save = nodes.find((node) => node.type === 'button' && node.props.title === 'card.editExample.saveTip')
   assert.ok(save, 'save button exists')
   assert.equal(save.props.disabled, false)

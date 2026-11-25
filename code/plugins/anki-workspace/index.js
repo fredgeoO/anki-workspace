@@ -850,6 +850,9 @@ function createApiHandler(runtime) {
         case 'sentence-apply':
           value = await runtime.sentenceApply(args, undefined, undefined)
           break
+        case 'sentence-audio':
+          value = await runtime.sentenceRegenAudio(args, undefined, undefined)
+          break
         case 'llm-models':
           value = await runtime.llmModels(undefined)
           break
