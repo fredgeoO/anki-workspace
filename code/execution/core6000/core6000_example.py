@@ -22,7 +22,7 @@ Jisho 零候选时**不退回模型造句**（这张卡记为失败；要退回�
 
     契约文档（唯一接口契约，改接口先改它）：docs/core6000-example-design.md
     模型侧规范（另一个文件，本脚本只读）：code/execution/core6000/core6000_example_prompt.md
-    固定流程与坑表：.dsh/skills/jp-anki-daily（第四节 · D 类）
+    固定流程与坑表：.dsh/skills/jp-anki-core6000-example
 
 用法：三步固定顺序 gen → tts → apply，每步都带上同一套选择器
 ------------------------------------------------------------
@@ -1162,13 +1162,18 @@ def progress_lines():
 # 模型请求/响应（契约 §4）
 # ============================================================================
 def build_payload(card):
-    """契约 §4.1 的 user JSON（逐卡）。两句话的卡额外带两个自我说明的键。"""
+    """契约 §4.1 的 user JSON（逐卡）。两句话的卡额外带两个自我说明的键。
+
+    `card['payload_sentences']`：入口想给模型看哪几句就用它（卡片修正重写一句卡时，
+    渲染结构里有个空的 ① 占位，但模型眼里那是一张**一句卡**）。缺省 = 卡上全部句子。
+    """
     note = {}
     for sec in card['sections']:
         key = sec['canon'] if sec['canon'] else (sec['label'] or '其它')
         body = RE_WS.sub(' ', RE_BR1.sub('\n', sec['body'])).strip()
         if body and key not in note:
             note[key] = body
+    sents = card.get('payload_sentences') or card['sentences']
     payload = {
         'id': card['id'],
         'word': card['word'],
@@ -1180,14 +1185,20 @@ def build_payload(card):
             'cn': s['cn'],
             'ruby': ('' if (i == 0 and card['need_ruby1']) or
                      (i == 1 and card['need_ruby2']) else s['ruby']),
-        } for i, s in enumerate(card['sentences'])],
+        } for i, s in enumerate(sents)],
         'need_sentence1_ruby': bool(card['need_ruby1']),
         'existing_note': note,
     }
     if card['n_sent'] >= 2:
         # 已有两条例句 → ② 讲的是**卡上第二句**，不要另造第三句（否则 Sentence 会变 3 块）。
-        payload['sentence2_is_existing'] = True
-        payload['need_sentence2_ruby'] = bool(card['need_ruby2'])
+        # 一句卡重写走下面 ainote_rewrite 分支：模型眼里 existing_sentences 只有一句。
+        if len(payload['existing_sentences']) >= 2:
+            payload['sentence2_is_existing'] = True
+            payload['need_sentence2_ruby'] = bool(card['need_ruby2'])
+    if card.get('ainote_rewrite') and len(payload['existing_sentences']) == 1:
+        # 卡片修正（note_regen.py）重写**只有一句**的卡：那一句话就是「②」，
+        # 不造第二句，① 的四个键与 contrast 留空（见提示词第三节末段）。
+        payload['ainote_rewrite'] = True
     return payload
 
 
@@ -2276,7 +2287,7 @@ def main():
     ap = argparse.ArgumentParser(
         description='Core6000 按需补例句②：用户点名的词 → 新例句 + 振假名 + 合并讲解 + 配音。',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='契约：docs/core6000-example-design.md；流程：.dsh/skills/jp-anki-daily 第四节。\n'
+        epilog='契约：docs/core6000-example-design.md；流程：.dsh/skills/jp-anki-core6000-example。\n'
                '例： gen --words "徹夜,適当"  →  tts --words "徹夜,適当"  →  apply --words "徹夜,適当"')
     sub = ap.add_subparsers(dest='cmd')
 

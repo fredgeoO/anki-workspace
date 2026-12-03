@@ -56,8 +56,9 @@
 （`field: 'html' | 'ainote'`），**只写选中的那个字段**，另一字段原值不动：
 
 - `field='ainote'` → `note_regen.py gen`：与「增加例句」**同一份提示词 / 渲染器 / 闸门**
-  （`core6000_example_prompt.md` + `render_ainote`），把卡上现有的 ①/② 两句写成
-  `① 句 + ② 句` 的讲解；不抓 Jisho、不加新句。
+  （`core6000_example_prompt.md` + `render_ainote`），按卡上现有例句重写讲解：两句卡写成
+  `① 句 + ② 句`；**一句卡只把那一句话重新讲一遍**（payload 带 `ainote_rewrite`，模型不造
+  第二句；渲染只有 `② …`，缺 ① 时补一行单句对比过闸门 7）。不抓 Jisho、不加新句。
 - `field='html'` → `cards.py gen --only html`：沿用 `ruby_engine` 确定性重渲染。
 
 默认真写（`--commit`），显式 `commit=false` 才演练；写后回读校验。
@@ -232,7 +233,8 @@ doctor：提示（exit 2；通过 6 / 提示 8 / 阻塞 0）；✓ 可开工…
     全部，点第二次就把每张都覆盖了）。两个字段分别走 `card-fix` + `field:'html'` /
     `field:'ainote'`，**只写选中字段**、另一字段原值不动：
     AINote 走 `note_regen.py`（与「增加例句」同一份 core6000 提示词 + `render_ainote`，
-    按卡上现有 ①② 两句重写讲解）；Sentence HTML 走 `cards.py gen --only html`
+    按卡上现有例句重写讲解：两句卡 ①②、一句卡只讲那一句）；Sentence HTML 走
+    `cards.py gen --only html`
     （`ruby_engine` 确定性重渲染）。两处都不新增提示词。
   - 整库只有一张可改的卡时第一次点击就直接执行；多张时第一次点击只列候选、
     默认全不勾，勾选后再点同一个按钮（一张没勾时按钮置灰并提示先勾卡）。**默认真写**

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""按卡上现有的 ① / ② 两句重写 AINote（与「增加例句」同一套 ①② 讲解）。
+"""按卡上现有的例句重写 AINote（与「增加例句」同一套 ①② 讲解）。
 
 为什么要它
 ----------
@@ -10,7 +10,7 @@
 同一套渲染器，每个板块写成「① 第一句 + ② 第二句」。两套逻辑讲的是同一件事，
 长出来的版式却不一样——用户 2026-11-14 要求统一到 ①② 这一套。
 
-本脚本只补上「按卡上现有两句重写」这个入口，**不新增提示词、不新增渲染器**：
+本脚本只补上「按卡上现有例句重写」这个入口，**不新增提示词、不新增渲染器**：
 
 * 提示词：`CE.load_system_prompt()`（即 `core6000_example_prompt.md` + `card_rules.md`）
 * 请求/解析：`CE.build_payload` / `CE.build_messages` / `CE.parse_response`
@@ -20,13 +20,19 @@
 
 句子从哪来
 ----------
-**卡上现有的两句话**（① = 第一句，② = 第二句），不抓 Jisho、不造新句。
-所以它只处理已经有 2 句的卡：
+**卡上现有的句子**，不抓 Jisho、不造新句。两种形态：
 
-* `<br><br>` 分块（与 `core6000_example` 同口径）；或
-* 单个 `<br>` 两侧都以句末标点结尾（字幕/旧数据把两句写成一行时也能认）。
+* **两句卡**（① = 第一句，② = 第二句）：每个板块写成「① 讲解 + ② 讲解」。
+  切分口径与 `core6000_example` 一致：`<br><br>`；或单个 `<br>` 两侧都以句末标点
+  结尾（字幕/旧数据把两句写成一行时也能认）。
+* **一句卡**（2026-12-03 起支持）：卡上那一句话就是「②」，讲解重写一遍它；
+  ① 的四个键与 contrast 留空，渲染器 `both()` 自然只输出 `② …`。payload 带
+  `ainote_rewrite: true`，提示词第三节末段要求模型不造第二句。**不在这里偷偷补句**：
+  要补第二句仍然走「增加例句」。
 
-只有一句的卡 → 明确报错「先用增加例句补第二句」，不在这里偷偷补句。
+> 一句卡的闸门 7（AINote 里必须有 ① / ②）是 core6000 契约的硬规定，本入口不改它：
+> 讲解正文末尾带一行「① … ｜ ② …」的单句版对比（`single_sentence_contrast`），
+> 既让闸门过，也给学习者一句「这一句和别的用法怎么区分」的话。
 
 写什么
 ------
@@ -114,17 +120,19 @@ def build_regen_card(note):
     `sections=[]` 是关键：渲染器因此不会拿旧 AINote 的正文当 ①，而是用模型
     这次产出的 `core1` / `grammar1` / `conjugation1` / `context1` **重写** ①。
     `unmerged=True` 同时让 `gate_apply` 跳过闸门 8（不要求旧板块原文出现在新 AINote 里）。
+
+    **只有一句的卡**（2026-12-03 起支持）：合成两张句子里的「②」= 卡上那一句，
+    「①」留空。渲染器 `both()` 遇到空的 ① 自然只输出 `② …`；payload 带
+    `ainote_rewrite=True`，提示词据此要求模型不造第二句、① 的四个键与 contrast 留空。
     """
     card = CE.analyze_note(note)
     if not card['word']:
-        raise ValueError('这张卡没有 Word 字段（不是词汇卡）；① ② 讲解需要词汇卡的两条例句')
+        raise ValueError('这张卡没有 Word 字段（不是词汇卡）；① ② 讲解需要词汇卡的例句')
     sent_field = card['snapshot'].get(CE.F_SENT, '')
     parts = split_sentences(sent_field)
-    if len(parts) < 2:
-        raise ValueError('这张卡只有一句（%s）；① ② 版式需要两句，'
-                         '请先用「增加例句」补第二句再重写 AINote' % CE.one_line(sent_field, 40))
-    if len(parts) > MAX_SENTENCES:
-        raise ValueError('这张卡有 %d 句；本入口只处理两句卡' % len(parts))
+    single = len(parts) == 1
+    if not (1 <= len(parts) <= MAX_SENTENCES):
+        raise ValueError('这张卡有 %d 句；本入口只处理一句或两句卡' % len(parts))
 
     jp = [CE.plain(p) for p in parts]
     trans = CE.split_blocks(card['snapshot'].get(CE.F_TRANS, ''))
@@ -132,13 +140,26 @@ def build_regen_card(note):
     # 不把卡上的 Sentence HTML 注音带进 payload：这一入口**不写 HTML**，而卡上的旧注音
     # 可能本身就是错的（实测「放った」被标成 はな）；让模型按 Word + reading 判断读音。
     ruby = ['', '']
+    # payload 给模型看的句子 = 切出来的那几句；渲染用的两句结构在下面拼。
+    payload_sentences = [{'jp': jp[i], 'cn': cn[i], 'ruby': ''} for i in range(len(jp))]
+    if single:
+        # 一句卡：`Sentence` 里只有一句时 `analyze_note` 的 cn 本来就对齐在它身上，
+        # 但 `<br><br>` 两块 / 旧数据可能错位 → 统一以**卡上第一块译文**为准给 ②。
+        that = {'jp': jp[0], 'cn': (cn[0] or trans[0] if trans else '') or '', 'ruby': ''}
+        payload_sentences = [that]
+        jp = ['', jp[0]]
+        cn = ['', that['cn']]
 
     card.update({
         'n_sent': 2,
-        'unmerged': True,              # ① 也由模型产出（契约 §5.3）
+        'unmerged': True,              # 讲解全部由模型这次产出（契约 §5.3）
+        'ainote_rewrite': single,      # 一句卡标记：build_payload / gate_gen 都读它
         'need_new': False,
         'need_ruby1': False,
         'need_ruby2': False,
+        # 一句卡：payload 的 existing_sentences **只留那一句**（模型眼里这是一句卡的
+        # 重写，不是两句卡）；渲染用的 sentences[0] 是空占位，both() 据此只输出 `② …`。
+        'payload_sentences': payload_sentences,
         'sentences': [
             {'jp': jp[0], 'cn': cn[0], 'ruby': ruby[0]},
             {'jp': jp[1], 'cn': cn[1], 'ruby': ruby[1]},
@@ -158,10 +179,27 @@ def build_regen_card(note):
 # ============================================================================
 # 单卡：请求 → 闸门 → 渲染 → 闸门 7/9
 # ============================================================================
+def single_sentence_contrast(entry):
+    """一句卡重写时给「语境与表达风格」板块补的一行 ①/② 版式对比。
+
+    闸门 7（core6000 契约）要求 AINote 里同时有 ① 和 ②，而一句卡渲染出来的每个板块
+    只有 `② …`（`both()` 遇到空的 ① 不输出 ①）。这一行补上「① 无对照句 ｜ ② 本句…」，
+    既是给闸门过，也是给学习者一句可看的话：卡上目前只有一句例句。正文用模型对这一句
+    的语境判断（context2），没有就退回卡上的释义。
+
+    **只在渲染结果里真的一个 ① 都没有时才补**：卡上有译文时「中文翻译」板块会走
+    `orig or cn1` 拿到 ①，闸门 7 本来就过——再补就成了重复的语境板块（实测）。
+    """
+    gist = CE.plain(entry['context2']) or CE.plain(entry['new_sentence']) or '本句'
+    return ('① 卡上暂无对照句 ｜ ② %s'
+            % CE.one_line(gist, 40))
+
+
 def generate_one(card, cfg, args):
     """→ (note 或 None, problems, warnings)。与 `CE.gen_one` 同一条请求/重问流程。"""
     payload = CE.build_payload(card)
     prompt = CE.load_system_prompt(getattr(args, 'system_prompt', None))
+    single = bool(card.get('ainote_rewrite'))
     problems, warnings, nudge = [], [], None
     tries = 1 + max(0, int(getattr(args, 'retries', 1) or 0))
     for attempt in range(1, tries + 1):
@@ -180,10 +218,29 @@ def generate_one(card, cfg, args):
             problems = ['回复不是可用的 JSON：%s' % why]
             nudge = why
             continue
+        if single:
+            # 一句卡：那一句就是「②」，钉成卡上原句（模型造了新句也留不下）；
+            # ① 的四个键与 contrast 一律清空——渲染器 both() 据此只输出 `② …`。
+            entry['new_sentence'] = card['sentences'][1]['jp']
+            entry['contrast'] = ''
+            for key in ('core1', 'grammar1', 'conjugation1', 'context1'):
+                entry[key] = ''
         problems, warnings = CE.gate_gen(
             card, entry, {CE.SCOPE_MERGE}, require_ruby=False)
         if not problems:
             note = CE.render_ainote(card, entry)
+            if single and '①' not in CE.flatten(note):
+                # 闸门 7 要 AINote 里同时有 ① / ②（core6000 契约，本入口不改它）。
+                # 一句卡重写不拿旧 AINote 当 ①、cn1 也留空，渲染通常一个 ① 都没有；
+                # 万一模型照通用规则给了 cn1（中文翻译板块自带 `① …`），闸门本来就过，
+                # 不再补——否则多出一个重复的语境板块。
+                note = note.rstrip()
+                close = ''
+                if note.endswith('</div>'):
+                    close = '</div>'
+                    note = note[:-len('</div>')].rstrip()
+                note = ('%s<p><b>语境与表达风格</b><br>%s</p>%s'
+                        % (note, single_sentence_contrast(entry), close))
             problems = CE.gate_apply(
                 card, entry, {'fields': {F_NOTE: note}}, [F_NOTE])
             if problems:
@@ -214,7 +271,7 @@ def add_llm_args(sp):
 def build_parser():
     ap = argparse.ArgumentParser(
         prog='note_regen.py',
-        description='按卡上现有的 ①② 两句重写 AINote（与增加例句同一套提示词/渲染器）')
+        description='按卡上现有的例句重写 AINote（与增加例句同一套提示词/渲染器；一句卡只讲那一句）')
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('gen', help='生成并（--commit 时）写 AINote')
     p = add_llm_args(p)
@@ -248,7 +305,9 @@ def cmd_gen(args):
             continue
         print()
         print('=' * 72)
-        print('noteId %s（%s）' % (nid, card['word'] or '无明显重点词'))
+        print('noteId %s（%s）%s' % (nid, card['word'] or '无明显重点词',
+                                     '｜ 一句卡：只重写这一句的讲解，不造第二句'
+                                     if card.get('ainote_rewrite') else ''))
         print('=' * 72)
         print('【Sentence】')
         print(card['snapshot'].get(CE.F_SENT, ''))

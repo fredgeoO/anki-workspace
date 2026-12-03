@@ -625,8 +625,8 @@ function makeTools(runtime) {
     {
       name: 'anki_card_fix',
       description: '按卡上现有 Sentence 重新生成选中的单个字段：field=html 重渲染 Sentence HTML（振假名，cards.py）；'
-        + 'field=ainote 用【增加例句】同一套 core6000 提示词 + ①② 渲染器，把卡上现有两句话写成「① 句 / ② 句」讲解'
-        + '（note_regen.py）。只写选中字段，另一个字段一律不动；不新增提示词。默认真写（--commit，写后回读），'
+        + 'field=ainote 用【增加例句】同一套 core6000 提示词 + ①② 渲染器重写 AINote：两句卡写成「① 句 / ② 句」讲解，'
+        + '一句卡只讲那一句（不造第二句）（note_regen.py）。只写选中字段，另一个字段一律不动；不新增提示词。默认真写（--commit，写后回读），'
         + '显式 commit=false 才演练。Host 不直连 AnkiConnect。',
       parameters: {
         type: 'object',
@@ -634,7 +634,7 @@ function makeTools(runtime) {
         required: ['noteIds', 'field'],
         properties: {
           noteIds: { type: 'string', description: '要修的 noteId，逗号/空格分隔（如 "1791727898061,1791727898062"）' },
-          field: { type: 'string', enum: ['html', 'ainote'], description: 'html=重新生成 Sentence HTML；ainote=按卡上 ①② 两句、用【增加例句】同一套提示词重写 AINote（只写这一个字段）' },
+          field: { type: 'string', enum: ['html', 'ainote'], description: 'html=重新生成 Sentence HTML；ainote=按卡上现有例句、用【增加例句】同一套提示词重写 AINote（两句卡＝①② 两段讲解，一句卡只讲那一句）（只写这一个字段）' },
           commit: { type: 'boolean', description: '默认真写（省略=true，含 --overwrite 覆盖旧值）；显式 false 才演练不写库' },
           llmModel: { type: 'string', description: '本次用端点上的哪个模型 id（覆盖插件默认；空=默认）。档位见 anki_llm_models' },
           llmProfile: { type: 'string', description: '本次用 local-llm.json 里哪个 profile（ninfer/strata…）；换端点走这个而不是 llmModel' },
@@ -654,7 +654,7 @@ function makeTools(runtime) {
         + '与 core6000 gen 同一份规则——手选只是可选项）；action=apply 按 sentences 数组写回（顺序就是卡上显示顺序，'
         + '没改的句子逐字保留、新句按需重新配音）。缺中文译文的句子可加 translateMissing=true 由本地模型翻译。'
         + '默认真写（写前备份、写后回读）；commit=false 才演练。本卡型最多两句。'
-        + 'AINote 不在这里写：两句卡接着调 anki_card_fix(field="ainote") 重写 ①② 讲解。',
+        + 'AINote 不在这里写：两句卡接着调 anki_card_fix(field="ainote") 重写 ①② 讲解（一句卡也能重写，只讲那一句）。',
       parameters: {
         type: 'object',
         additionalProperties: false,

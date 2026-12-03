@@ -228,6 +228,12 @@
 同时 **`core1` / `grammar1` / `conjugation1` / `context1` 讲 `existing_sentences[0]`（①）**，
 两边各讲各的句子，不要互相复述。
 
+**输入里有 `ainote_rewrite`、且卡上只有一条例句时（卡片修正 · 重写单句卡的 AINote），也不要造第二句。**
+这是「把卡上现有的那一句话重新写一遍讲解」，不是补例句：`new_sentence` = `existing_sentences[0].jp`
+**逐字照抄**，`cn2` = 这一句的中文翻译，`grammar2` / `conjugation2` / `context2` 讲的都是这一句；
+`core1` / `grammar1` / `conjugation1` / `context1`、`contrast`、`cn1` 一律留空字符串 `""`
+（卡上只有一句，没有第二句可对比）。
+
 ---
 
 下面是**共用规则正本**（与 pipeline 阶段二补例句用的是同一份）：讲解怎么写、振假名怎么标、

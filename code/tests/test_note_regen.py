@@ -93,10 +93,10 @@ def test_card():
        'payload 第一句 = ①')
 
     try:
-        NR.build_regen_card(fake_note('只有一句。', '只有一句。', '只有一句。'))
-        ok(False, '只有一句 → 明确报错')
+        NR.build_regen_card(fake_note('途中で<br>切れた文', '中途で<br>切れた文', '中途で<br>切れた文'))
+        ok(True, '句内换行的一句 → 正常按一句卡处理（不报错）')
     except ValueError as e:
-        ok('增加例句' in str(e), '只有一句 → 明确报错并指向增加例句')
+        ok(False, '句内换行的一句不该报错：%s' % e)
 
     no_word = fake_note(SENT, TRANS, HTML)
     no_word['fields']['Word'] = {'value': ''}
@@ -107,6 +107,25 @@ def test_card():
         ok('词汇卡' in str(e), '没有 Word 的例句卡 → 明确报错')
 
 
+def test_single():
+    section('2b. build_regen_card：一句卡 → 那一句进 ②，不造第二句')
+    note = fake_note('その店を通り掛かったらバーゲンをやっていた。',
+                     '路过那家店的时候正好在打折。',
+                     'その店<ruby>通<rt>とお</rt></ruby>り<ruby>掛<rt>が</rt></ruby>かったら'
+                     '<ruby>バーゲン<rt>バーゲン</rt></ruby>をやっていた。')
+    card = NR.build_regen_card(note)
+    ok(card['ainote_rewrite'] is True, '一句卡带 ainote_rewrite 标记')
+    ok(card['n_sent'] == 2 and card['sections'] == [], '合成两句结构但 sections=[]')
+    ok(card['sentences'][0]['jp'] == '' and card['sentences'][1]['jp']
+       == 'その店を通り掛かったらバーゲンをやっていた。', '那一句进 ②，① 留空')
+    ok(card['sentences'][0]['cn'] == '' and card['sentences'][1]['cn']
+       == '路过那家店的时候正好在打折。', '译文同样只给 ②')
+    payload = CE.build_payload(card)
+    ok(payload.get('ainote_rewrite') is True, 'payload 带 ainote_rewrite（提示词据此不造第二句）')
+    ok(payload.get('sentence2_is_existing') is None, '一句卡不带 sentence2_is_existing')
+    ok(len(payload['existing_sentences']) == 1, 'payload 的 existing_sentences 只有那一句')
+
+
 def test_prompt():
     section('3. 提示词：① 四个键在同一份 core6000 正本里')
     prompt = CE.load_system_prompt()
@@ -114,6 +133,7 @@ def test_prompt():
         ok(key in prompt, '提示词含 %s' % key)
     ok('①' in prompt and '②' in prompt, '提示词讲 ①②')
     ok('cn1' in prompt, '提示词要求 cn1')
+    ok('ainote_rewrite' in prompt, '提示词讲一句卡重写（ainote_rewrite）')
 
 
 def test_generate():
@@ -185,11 +205,99 @@ def test_generate():
        '缺 ① 板块 → 拒绝：%s' % (problems or ''))
 
 
+def test_generate_single():
+    section('4b. generate_one：一句卡 → 只渲染 ②，闸门 7 靠单句对比过')
+    note = fake_note('その店を通り掛かったらバーゲンをやっていた。',
+                     '路过那家店的时候正好在打折。',
+                     'その店<ruby>通<rt>とお</rt></ruby>り<ruby>掛<rt>が</rt></ruby>かったら'
+                     '<ruby>バーゲン<rt>バーゲン</rt></ruby>をやっていた。',
+                     ainote='<p><b>中文翻译：</b>旧版式</p>')
+    card = NR.build_regen_card(note)
+    entry = {
+        # 模型「顺手」造了第二句：入口必须把它钉回卡上那一句（不偷偷补句）。
+        'new_sentence': 'バーゲンはいつも混んでいる。',
+        'new_sentence_ruby': '',
+        'sentence1_ruby': '',
+        'sentence2_ruby': '',
+        'cn1': '',
+        'cn2': '路过那家店的时候正好在打折。',
+        'new_word_gloss': [
+            {'w': '通り掛かる', 'r': 'とおりかかる', 'pos': '动词', 'mean': '路过'},
+        ],
+        'grammar2': '・「～たら」：条件，「一经过那家店就……」。',
+        'conjugation2': '通り掛かる（五段）→ 通り掛かった（た形）。',
+        'context2': '普通体口语，随口描述一次偶遇。',
+        'contrast': '',
+        # 一句卡模型即便给了 ① 的键，入口也应清空（渲染只留 ②）。
+        'core1': '不该出现的内容',
+        'grammar1': '不该出现的内容',
+        'conjugation1': '不该出现的内容',
+        'context1': '不该出现的内容',
+    }
+
+    orig = CE.LC.llm_chat
+    try:
+        CE.LC.llm_chat = lambda *a, **k: (
+            json.dumps({'entries': {str(card['id']): entry}}, ensure_ascii=False),
+            {}, {'finish_reason': 'stop'})
+        args = type('A', (), {'retries': 0, 'no_json_mode': False, 'no_stream': True,
+                              'system_prompt': None})()
+        got, problems, _warn = NR.generate_one(card, {'model': 'x', 'base_url': 'http://x'}, args)
+    finally:
+        CE.LC.llm_chat = orig
+    ok(problems == [], '一句卡闸门通过：%s' % (problems or ''))
+    ok(got is not None and got.startswith('<div>') and got.endswith('</div>'),
+       'AINote 是 <div> 包裹')
+    for canon in ('中文翻译', '核心词汇', '语法要点', '动词变形解析', '语境与表达风格'):
+        ok(canon in got, 'AINote 含「%s」' % canon)
+    ok('①' in got and '②' in got, '闸门 7（同时有 ① / ②）过：单句对比补上了 ①')
+    ok('不该出现的内容' not in got, '① 的四个键被清空，没有混进渲染')
+    ok('バーゲンはいつも混んでいる' not in got, '模型造的第二句被钉回卡上原句（不偷偷补句）')
+    ok('旧版式' not in got, '旧 AINote 没有被复用')
+    ok('路过那家店的时候正好在打折。' in got, '② 用了卡上那句的译文')
+    # 一句卡重写不拿旧 AINote 当 ①（sections=[]），cn1 又留空 → 渲染里确实没有 ①，
+    # 所以补一行单句对比让闸门 7 过；它必须**只补一次**（不能重复语境板块）。
+    ok(got.count('① 卡上暂无对照句') == 1, '单句对比恰好补一次')
+    ok(got.count('<b>语境与表达风格</b>') == 2,
+       '原语境板块 + 补的对比各一个（无三重复）')
+
+    # 卡上没有译文：渲染里一个 ① 都没有 → 才补一行单句对比让闸门 7 过
+    bare = fake_note('その店を通り掛かったらバーゲンをやっていた。', '', '')
+    card2 = NR.build_regen_card(bare)
+    CE.LC.llm_chat = lambda *a, **k: (
+        json.dumps({'entries': {str(card2['id']): entry}}, ensure_ascii=False),
+        {}, {'finish_reason': 'stop'})
+    try:
+        args = type('A', (), {'retries': 0, 'no_json_mode': False, 'no_stream': True,
+                              'system_prompt': None})()
+        got2, problems2, _w2 = NR.generate_one(card2, {'model': 'x', 'base_url': 'http://x'}, args)
+    finally:
+        CE.LC.llm_chat = orig
+    ok(problems2 == [], '无译文一句卡闸门通过：%s' % (problems2 or ''))
+    ok('① 卡上暂无对照句' in got2, '无译文时补单句对比（① 出现，闸门 7 过）')
+    # 模型照通用规则给了 cn1 → 中文翻译板块自带 `① …`，闸门本来就过，不补对比。
+    CE.LC.llm_chat = lambda *a, **k: (
+        json.dumps({'entries': {str(card2['id']): dict(entry, cn1='路过那家店时正好在打折。')}},
+                   ensure_ascii=False),
+        {}, {'finish_reason': 'stop'})
+    try:
+        args = type('A', (), {'retries': 0, 'no_json_mode': False, 'no_stream': True,
+                              'system_prompt': None})()
+        got3, problems3, _w3 = NR.generate_one(card2, {'model': 'x', 'base_url': 'http://x'}, args)
+    finally:
+        CE.LC.llm_chat = orig
+    ok(problems3 == [], '模型给了 cn1 也照样通过：%s' % (problems3 or ''))
+    ok('① 卡上暂无对照句' not in got3, 'cn1 自带 ① → 不再补单句对比')
+    ok(got3.count('<b>语境与表达风格</b>') == 1, '无重复语境板块')
+
+
 def main():
     test_split()
     test_card()
+    test_single()
     test_prompt()
     test_generate()
+    test_generate_single()
     print()
     if FAILED:
         print('FAILED %d 项：' % len(FAILED))

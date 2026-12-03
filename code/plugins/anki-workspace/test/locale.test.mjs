@@ -140,7 +140,8 @@ test('card-fix tab labels translate in both languages', () => {
   assert.equal(t('card.fix.none'), '没找到 Word 等于这个单词、且带 Sentence / AINote / Sentence HTML 的卡')
   assert.equal(t('card.fix.commit'), '真写库（--commit，默认勾选）')
   // 阶段 3：AINote 重新生成按钮与 output 折叠区标题。
-  assert.equal(t('card.fix.ainoteBtn'), '重新生成 AINote（①②）')
+  // （2026-12-03：一句卡也支持重写，按钮不再带「（①②）」限定。）
+  assert.equal(t('card.fix.ainoteBtn'), '重新生成 AINote')
   assert.equal(t('card.fix.output'), '脚本原始输出')
   // 统一输入 + checkbox + 单按钮 + tooltip。
   assert.equal(t('card.fix.run'), '重新生成')

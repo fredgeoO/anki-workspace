@@ -164,6 +164,11 @@ def gate_gen(card, entry, scopes=None, require_ruby=True, manual_sentence=False)
     `require_ruby=False`：只重写 AINote、不写 `Sentence HTML` 的入口（`note_regen.py`）
     用。ruby 闸门 3/4/5/5b 保护的是要写进库的振假名，AINote 一个 ruby 字段都不写，
     所以这些闸门不适用；`new_sentence` 与卡上第二句的一致性仍照查（只记警告）。
+
+    `card['ainote_rewrite'] = True`：卡片修正重写**只有一句**的卡（`note_regen.py`）。
+    卡上那一句话就是「②」，没有第二句可对比，也没有 ①：`contrast`、`core1` /
+    `grammar1` / `conjugation1` / `context1`、`cn1` 这些**属于 ① 或两句之间**的键
+    一律不要求（入口会把它们清空，渲染器 `both()` 据此只输出 `② …`）。
     """
     p, warn = [], []
     jp = plain(entry['new_sentence'])
@@ -206,21 +211,26 @@ def gate_gen(card, entry, scopes=None, require_ruby=True, manual_sentence=False)
         if card['n_sent'] >= 2 and card['need_ruby2']:
             p.extend(_CE().check_sentence2_ruby(card, entry))
     # ② 讲解必须齐（否则渲染出来的 ② 是空的）
+    rewrite1 = bool(card.get('ainote_rewrite'))     # 一句卡重写：没有 ①，也没有两句对比
     for key, name in (('cn2', '新句中文 cn2'), ('grammar2', '语法要点 grammar2'),
                       ('conjugation2', '动词变形解析 conjugation2'),
                       ('context2', '语境与表达风格 context2'), ('contrast', '两句对比 contrast')):
+        if key == 'contrast' and rewrite1:
+            continue                                 # 只有一句，没有「两句」可对比
         if not entry[key]:
             p.append('%s 是空的' % name)
     merge = card.get('unmerged') and (scopes is None or SCOPE_MERGE in scopes)
     missing = set(card.get('section_missing') or [])
     for key, canon in (('core1', '核心词汇'), ('grammar1', '语法要点'),
                        ('conjugation1', '动词变形解析'), ('context1', '语境与表达风格')):
+        if rewrite1:
+            continue                                 # 一句卡：① 不参与渲染（both() 只输出 ②）
         if (merge or canon in missing) and not entry[key]:
             p.append('%s 是空的（① 的「%s」板块）' % (key, canon))
     # cn1 只在渲染**真的会用到**时才要求：原卡没有 ① 译文 / 原卡缺「中文翻译」板块 /
     # not-merged 重写。原卡已有 ① 译文时渲染走 `orig or cn1`，cn1 不参与，不必为它重问。
-    need_cn1 = (card.get('unmerged') or '中文翻译' in missing
-                or not card['sentences'][0]['cn'])
+    need_cn1 = (not rewrite1 and (card.get('unmerged') or '中文翻译' in missing
+                                  or not card['sentences'][0]['cn']))
     if need_cn1 and not entry['cn1']:
         p.append('cn1 是空的（第一句的中文翻译必须给：照抄或翻译）')
     # 便宜检查（警告，不拦卡）：目标词读音是否和 reading 一致 / ② 有没有给义项行
