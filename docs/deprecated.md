@@ -1,6 +1,6 @@
 # 废弃与退场记录（deprecated）
 
-> 状态：active ｜ 最后核实：2026-11-03
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是什么**：退场档案 —— 哪套机制/入口不用了、为什么、留下的数据在哪、想恢复要注意什么。
 **为什么存在**：活跃文档只讲现在该怎么做；过去的事集中放这里，免得散落各处变成噪声。
@@ -27,7 +27,8 @@
 
 **替代做法**：排序与「接下来该学哪些词」现在看笔记字段 **`JitenAnimeRank`**
 （未学卡按它升序取前 N；它也是这两个笔记类型的排序字段），不要再用 `due` 猜前沿。
-本集范围用 `activate.py` 的激活计划，每日范围用 `today_new.py` 的讲义。
+每日范围用 `today_new.py` 的讲义。（当时还有「本集范围用 `activate.py` 激活计划」的做法，
+现已整体退场，见 §6。）
 
 - 代码：`archive/experiments/gen_i1_prompt/`（`gen_i1_prompt.py` + `test_i1_prompt.py`，原样保留）
 - 说明：[docs/deprecated/gen_i1_prompt-使用说明.md](deprecated/gen_i1_prompt-使用说明.md)（路径已同步改到归档位置）
@@ -62,7 +63,7 @@
 **恢复路径**（真要回到当时代）：标签移除清单在 `data/vocab_cover/pool_tag_removed.json`，
 按它 `addTags` 即可补回；卡组选项的原配置备份在
 `data/vocab_cover/deck_config_legacy_backup.json`（把 `newGatherPriority` 改回 `0`）。
-一次性迁移脚本 `code/oneshot/migrate_pool_tag.py` 保留作历史参考。
+一次性迁移脚本 `archive/legacy/oneshot/migrate_pool_tag.py` 保留作历史参考。
 
 > **注意别混**：`make_activate_plan.py --tag` 的默认值仍是 `素材优先`，那是
 > **`素材激活::<tag>` 的溯源后缀**（生成 `plan_activate_素材优先.json`），
@@ -92,14 +93,15 @@
 **以后再做临时验证，直接放 `temp/`（唯一的一次性文件区，做完 `python code/cli.py temp clean` 清空）；
 要留档的才挪 `archive/experiments/tmp_probes/`。**
 
-## 5. 不废弃、但停在原地的：`code/analysis/anki_analyze/`
+## 5. 已归档的孤岛：`archive/legacy/`
 
-**状态：standby（未废弃）** ｜ 详见 [docs/architecture.md §7](architecture.md)
+**归档日期**：2026-12-05 ｜ **位置**：`archive/legacy/`
 
-18 个脚本的离线诊断孤岛，绝大部分读同目录的 `collection_snapshot.anki2`（当前不存在）。
-要启用先跑 `python code/analysis/anki_analyze/introspect.py`（先从本地收藏复制一份快照，
-**先关 Anki**）。它直连 `sqlite3`，是「唯一 Anki 访问点」的已知例外 ——
-`anki_api.py audit` 把它与 `code/oneshot/` 一起列成**第二期待办**，不挡路。
+原 `code/analysis/anki_analyze/`（18 个脚本）与原 `code/oneshot/`（13 个一次性脚本）
+已整体移入 `archive/legacy/`，只作历史参考、不保证能跑。原因：没有活跃代码 import 它们，
+却一直让 `anki_api.py audit` 的「第二期待办」和 `doctor` 的扫描范围背着历史包袱；
+其中两个 oneshot 脚本的 `"\A"` 无效转义还会让 `selfcheck` 的语法门禁常红。
+详见 [archive/legacy/README.md](../archive/legacy/README.md)。
 
 ## 6. 阶段三「词汇卡激活」（`activate.py` 的 `plan` / `apply`）
 
@@ -146,7 +148,7 @@
 排期工具还会给词追加 `复习::<日期>` 标签，与「一个词只挂一个复习标签」的规则冲突。
 
 **现在怎么做**：只打标签（`subtitle_tag.py`，只写 tags，不改 `due`）；
-真要动新卡位置用 `jp-anki-activate` / `activate.py`（改 `cards.due`，不碰 ivl/type/queue）。
+新卡位置由 Anki 插件 `jiten_reorder` 负责（[使用说明](jiten-reorder-使用说明.md)），脚本一律不写 `due`。
 
 **恢复路径**：从工作区备份（`cli.py backup`）或 git 历史取回这两个文件；
 注意它们的标签前缀当时是 `字幕复习`，恢复后要改成 `复习`。
@@ -157,7 +159,7 @@
 
 删的是「没有任何入口指向、也没有任何文档或技能提到」的存量脚本（issue #10 的可达性盘点结果）：
 
-- `code/oneshot/`（11 个，908 行）：`anki_again_count.py` `gen_single_note.py` `inspect_db.py`
+- `archive/legacy/oneshot/`（11 个，908 行，2026-12-05 归档）：`anki_again_count.py` `gen_single_note.py` `inspect_db.py`
   `inspect_notes.py` `show_note_field.py` `probe_deck_cost.py` `probe_deck_coverage.py`
   `probe_deckconfig2.py` `probe_example_deck.py` `probe_intro_cost.py` `probe_pos_dist.py`
   —— 2026-10 探查收藏结构用的一次性探针，结论早已写进 [anki-library.md](anki-library.md) 的库结构表。

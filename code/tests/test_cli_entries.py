@@ -73,8 +73,12 @@ def test_resolve():
     e, rest = cli.resolve(['vocab', 'reorder-jiten', '--commit'])
     check('reorder-jiten → preset', e and e[0] == 'preset' and rest == ['--commit'],
           (e, rest))
+    # 2026-12-05：顶层 `jiten` / `reorder-jiten` 两个未进文档的旧别名已摘除；
+    # 历史入口只保留 `vocab reorder-jiten`（上面的 preset 检查）。
     e, rest = cli.resolve(['jiten'])
-    check('jiten 别名 → preset', e and e[0] == 'preset', e)
+    check('jiten 旧别名已摘除', e is None, e)
+    e, rest = cli.resolve(['reorder-jiten'])
+    check('reorder-jiten 旧别名已摘除', e is None, e)
     e, rest = cli.resolve(['weak', 'build-list'])
     check('build-list → chain', e and e[0] == 'chain' and len(e[1]) == 2, e)
     e, rest = cli.resolve(['vocab'])

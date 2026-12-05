@@ -146,4 +146,4 @@ $EXE = "$WS\code\execution\core6000"
 
 ---
 
-**本技能只做核心6000 补例句。** 每日讲义 → `jp-anki-daily-lesson`；弱项分析 → `jp-anki-daily-weak`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-activate` / `jp-anki-mine` / `jp-anki-audio`。
+**本技能只做核心6000 补例句。** 每日讲义 → `jp-anki-daily-lesson`；弱项分析 → `jp-anki-daily-weak`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-mine` / `jp-anki-audio`（阶段 3「激活」已退场，新卡位置由 Anki 插件 jiten_reorder 负责）。

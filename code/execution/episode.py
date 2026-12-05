@@ -59,6 +59,7 @@ for _p in (os.path.join(os.path.dirname(_HERE), 'common'), _HERE):
         sys.path.insert(0, _p)
 import anki_api as AK        # noqa: E402
 import paths as WSP          # noqa: E402
+import pipeline_state as PS  # noqa: E402  每集账本（阶段进度 + 产物哈希）
 import ruby_engine as RE     # noqa: E402
 import textio                # noqa: E402
 import writeback as WB       # noqa: E402  写库事务（备份 + 完整回读）
@@ -137,6 +138,25 @@ def dump(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump(obj, fh, ensure_ascii=False, indent=1)
+
+
+def record_state(tag, stage, status, artifacts=None, note=''):
+    """把阶段结果写进每集账本；**账本坏了不能挡主流程**。"""
+    try:
+        PS.record(tag, stage, status=status, artifacts=artifacts or [], note=note)
+    except Exception as exc:                                  # noqa: BLE001
+        print('⚠ 状态账本写入失败（不影响主流程）：%s' % exc)
+
+
+def stage_artifacts(name):
+    """各阶段值得记指纹的产物；没有就记空（rank/ruby/retag 只记状态）。"""
+    if name == 'stage2':
+        return [GEN2]
+    if name == 'mine':
+        return [CAND, GEN4]
+    if name == 'audio':
+        return [WSP.OUT_AUDIO]
+    return []
 
 
 def dump_needs(path, why, key, rows):
@@ -429,6 +449,12 @@ def main():
                 continue
             status = fn(a, rep['stages'])
             rep['stages'].setdefault(name, {})['status'] = status
+            # skipped 不记产物：共享目录里可能还躺着上一集的 GEN2/GEN4，
+            # 记进来会把「这集没跑」误写成「这集有产出」。
+            arts = [] if status == 'skipped' else [
+                p for p in stage_artifacts(name) if os.path.exists(p)]
+            record_state(a.tag, name, status, artifacts=arts,
+                         note='episode.py --phases %s' % name)
             if status == 'failed':
                 rc = 1
                 break
@@ -442,6 +468,9 @@ def main():
     slug = re.sub(r'[^\w\u3040-\u30ff\u4e00-\u9fff]+', '_', a.tag)[:48].strip('_')
     path = os.path.join(RUNS, '%s-%s.json' % (stamp, slug))
     dump(path, rep)
+    record_state(a.tag, 'episode', {0: 'done', 3: 'needs_llm'}.get(rc, 'failed'),
+                 artifacts=[path],
+                 note='commit=%s phases=%s' % (bool(a.commit), ','.join(want)))
 
     print('\n' + '=' * 88)
     print('阶段结果：')

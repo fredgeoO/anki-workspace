@@ -68,7 +68,7 @@ Anki 自己 `backups/` 里的 colpkg 只是滚动备份（默认最多保留若�
 | 系统临时/回收站 | — |
 
 > **空间预算**：一份内容合计约 2.6 GB；G: 盘至少留 **5 GB** 空闲。
-> `data\pylibs`（约 320 MB）在备份范围内，但丢了可用 `python code/oneshot/install_workspace_wheels.py` 重装，不必为它担心。
+> `data\pylibs`（约 320 MB）在备份范围内，但丢了可用 `python archive/legacy/oneshot/install_workspace_wheels.py` 重装，不必为它担心。
 
 ---
 

@@ -1,0 +1,17 @@
+# 仅声明运行时下限与工具口径；本仓库**不**安装成 Python 包。
+# 代码仍走 code/cli.py 的薄分发 + code/common 扁平导入（见 docs/architecture.md §1）。
+[project]
+name = "anki-workspace"
+version = "0.1.0"
+description = "Japanese subtitles -> Anki cards automation workspace"
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.pyright]
+pythonVersion = "3.10"
+include = ["code"]
+exclude = ["code/plugins", "archive", "temp", "data"]

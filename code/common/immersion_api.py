@@ -47,8 +47,19 @@ RETRIES = 3
 SORT_DEFAULT = 'sentence_length:asc'
 CATEGORIES = ('anime', 'drama', 'games', 'literature', 'news')
 
-CACHE_DIR = os.path.join(WSP.DATA_IMMERSION, 'cache')
+CACHE_DIR = os.path.join(WSP.DATA_IMMERSION, 'cache')          # 旧 JSON 缓存（兼容/迁移）
+CACHE_DB = os.path.join(WSP.DATA_IMMERSION, 'cache.sqlite3')   # 新 SQLite 缓存
 MEDIA_DIR = os.path.join(WSP.DATA_IMMERSION, 'media')
+_CACHE_STORE = None
+
+
+def _store():
+    """惰性建库：import 本模块不写磁盘；第一次真读写才建。"""
+    global _CACHE_STORE
+    if _CACHE_STORE is None:
+        import cache_store
+        _CACHE_STORE = cache_store.CacheStore(CACHE_DB)
+    return _CACHE_STORE
 
 
 class ImmersionAPIError(RuntimeError):
@@ -62,11 +73,16 @@ def _clean_params(params):
     return {k: v for k, v in (params or {}).items() if v not in (None, '')}
 
 
-def cache_file(path, params=None):
-    key = hashlib.sha1(
+def cache_key(path, params=None):
+    """请求 → 缓存键（旧文件名去掉 .json 就是它；迁移前后一致）。"""
+    return hashlib.sha1(
         (path + '?' + urllib.parse.urlencode(sorted(_clean_params(params).items())))
         .encode('utf-8')).hexdigest()[:20]
-    return os.path.join(CACHE_DIR, '%s.json' % key)
+
+
+def cache_file(path, params=None):
+    """旧 JSON 缓存路径（兼容 / 迁移用；新写入优先走 SQLite）。"""
+    return os.path.join(CACHE_DIR, '%s.json' % cache_key(path, params))
 
 
 # 全局限速：并发 fetch 时**请求起点**至少隔这么久（秒）。
@@ -103,11 +119,25 @@ def get_json(path, params=None, refresh=False, timeout=TIMEOUT, retries=RETRIES,
     400/401/403/404 视为参数或权限问题，不重试（重试只会把同一个错刷三遍）。
     """
     params = _clean_params(params)
+    key = cache_key(path, params)
     cached = cache_file(path, params)
-    if use_cache and not refresh and os.path.exists(cached):
-        got = textio.load_json(cached, default=None)
+    if use_cache and not refresh:
+        # 1) SQLite（新）—— 坏库/锁冲突都退回旧 JSON，不让缓存层挡业务。
+        try:
+            got = _store().get(key)
+        except Exception:                                      # noqa: BLE001
+            got = None
         if got is not None:
             return got
+        # 2) 旧 JSON（存在就顺手导入 SQLite）
+        if os.path.exists(cached):
+            got = textio.load_json(cached, default=None)
+            if got is not None:
+                try:
+                    _store().put(key, got)
+                except Exception:                              # noqa: BLE001
+                    pass
+                return got
     url = BASE + path + ('?' + urllib.parse.urlencode(params) if params else '')
     req = urllib.request.Request(url, headers={
         'User-Agent': UA, 'Accept': 'application/json', 'Referer': REFERER})
@@ -117,7 +147,10 @@ def get_json(path, params=None, refresh=False, timeout=TIMEOUT, retries=RETRIES,
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
-            textio.dump_json(data, cached)
+            try:
+                _store().put(key, data)
+            except Exception:                                  # noqa: BLE001
+                textio.dump_json(data, cached)                  # 退路：旧 JSON
             return data
         except urllib.error.HTTPError as exc:
             last = 'HTTP %d %s' % (exc.code, exc.reason)

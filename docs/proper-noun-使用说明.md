@@ -223,8 +223,8 @@ gen/verified.json   唯一校验后的待写载荷
 |---|---|
 | 每日讲义 `today_new.py` | **不会**：`STUDY_UNITS` 里没有它，字段名也不同 |
 | 覆盖率 `collect_vocab.py` | **不会**：`DECK_SPECS` 未登记 → 整牌跳过（专名本来就不算词汇量） |
-| `jiten_reorder` 插件 | **不会**：`config.json` 的 `decks` 只有 `0-素材生词` |
-| `activate.py` | **不会**：只索引考级词汇 / core6000 / 两个标签类 |
+| `jiten_reorder` 插件 | **不会**：`config.json` 的 `decks` 只列三个词汇牌组（素材生词 / core6000 / 考级），专名不在其中 |
+| `activate.py` | **不会**：只索引考级词汇 / core6000 / 两个标签类（该链路本身已退场，只剩 revert） |
 | 生词挖掘 `mine.py` | 互不影响：那边判据是「不在词汇牌组」，专名卡故意不收进生词牌组 |
 
 ## 10. 已知边界

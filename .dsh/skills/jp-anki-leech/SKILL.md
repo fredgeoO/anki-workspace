@@ -311,5 +311,5 @@ $LEECH = "$WS\.dsh\skills\jp-anki-leech\scripts\leech.py"
 ---
 
 **本技能只做 leech 卡的诊断与卡背改写。** 清理 → `jp-anki-triage`；生成 → `jp-anki-generate`；
-激活 → `jp-anki-activate`；挖生词 → `jp-anki-mine`；配音 → `jp-anki-audio`；
+（阶段 3「激活」已退场：新卡位置由 Anki 插件 jiten_reorder 负责）；挖生词 → `jp-anki-mine`；配音 → `jp-anki-audio`；
 振假名读音 → `jp-anki-check-ruby`；每日讲义 → `jp-anki-daily-lesson`。

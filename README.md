@@ -1,4 +1,4 @@
-状态：active ｜ 最后核实：2026-11-10
+状态：active ｜ 最后核实：2026-12-05
 
 <h1 align="center">anki-workspace</h1>
 
@@ -15,9 +15,7 @@
 
 
 
-> 状态：active ｜ 最后核实：2026-11-03
-> 
-一个「日语学习 × Anki」自动化工作区：把「看动画 → 做卡 → 复习 → 查漏」串成可重跑的脚本，
+> 一个「日语学习 × Anki」自动化工作区：把「看动画 → 做卡 → 复习 → 查漏」串成可重跑的脚本，
 而不是每次手工整理。当前收藏 **39,820 张卡 / 26 个牌组**，所有入口都在 `code/cli.py`。
 
 ## 先看效果：卡面与面板
@@ -59,7 +57,7 @@
 正片画面 + 原声提问，翻面是带振假名的整句、中文翻译、核心词汇与语法要点。画面和字幕是素材，
 **讲解文字才是工作区生成的**。
 
-### 三张面板 tab
+### 面板 tab（这里放三张截图）
 
 <p align="center">
   <a href="docs/images/今日选词.png"><img src="docs/images/今日选词.png" width="720" alt="今日选词 tab"></a>
@@ -82,10 +80,11 @@
   <a href="docs/images/每月报告.png"><img src="docs/images/每月报告.png" width="720" alt="每月报告 tab"></a>
 </p>
 
-**每月报告**：留存率 82.3%，42,377 张卡 / 57,669 次复习 / 325.2 小时
+**学习分析（原「每月报告」）**：留存率 82.3%，42,377 张卡 / 57,669 次复习 / 325.2 小时
 
-留存率、卡片构成、成熟卡 / 年轻卡比例，原始 JSON 可折叠；只读 Anki，每月写一份
-`output/reports/ankir/monthly-YYYY-MM.json`。
+现在的 tab 首屏是去重后的已学词汇量与 1–365 天新增速度，下面是留存/成熟度、到期负荷与预测；
+原 ankiR 月度报告保留为同一 tab 的次级区块。只读 Anki，报告写到
+`output/reports/study/` 与 `output/reports/ankir/monthly-YYYY-MM.json`。
 
 > 截图是 2026-11-03 的真实运行：选词是 `ヤニねこ` 第 1 集，覆盖率是 `葬送のフリーレン` 第 1 集。
 
@@ -184,8 +183,7 @@ $PY = "python"          # 换成你的 Python 3
   退回「只剔不修」。
 - **讲义**：`daily` 四步链只读 Anki、不写库，做坏了删文件重跑；产物是 `output/daily/lesson_latest.md`。
   没有 tag 就什么都不生成，细则见 [today_new-使用说明](docs/today_new-使用说明.md)。
-- **弱项**：`weak` 另有 `revlog` / `pace` / `build-list` 子命令；默认读实时数据，
-  `--source snapshot` 可离线跑。
+- **弱项**：`weak` 另有 `revlog` / `pace` / `build-list` 子命令；数据只来自 AnkiConnect，永远是实时数据。
 - **库层面**：`r summary` / `r due` / `r report` 只读，数据默认取 live 收藏。
 - **不想敲命令**：同样的选词 / 覆盖率 / 报告在 DSH 面板里点着也能跑，见 §6。
 
@@ -231,24 +229,27 @@ $PY = "python"          # 换成你的 Python 3
 > 源码与实现细节：[`code/plugins/anki-workspace/`](code/plugins/anki-workspace/README.md)（装进 DSH 后叫
 > `@local/anki-workspace`）。本节只讲它是什么、能干什么、怎么装怎么退。
 
-`@local/anki-workspace` 把工作区的六项常用能力接进 **DeepSeek Harness（DSH）的 Web 控制台**——
-就是现在看这份文档的这个界面：**六个 Agent 工具 + 一段每轮注入的上下文 + 一个侧边栏面板**。
+`@local/anki-workspace` 把工作区的常用能力接进 **DeepSeek Harness（DSH）的 Web 控制台**——
+就是现在看这份文档的这个界面：**13 个 Agent 工具 + 一段每轮注入的上下文 + 一个侧边栏面板**。
 它自己**不直接读写 Anki**，每次动作都落回 `code/cli.py` 与 `code/common/anki_api.py`，所以
 `--commit`、写前备份、写后回读这些闸门一条不少；面板上每个写库动作也都有「真写」勾选框，默认演练。
 
 | 能力 | 面板 / 工具 | 写库 |
 |---|---|---|
-| 增加例句 | tab「增加例句」：点名 core6000 词，走 `core6000 gen → tts → apply` | 默认演练；勾「真写」才给 `apply` 加 `--commit` |
+| 修改例句 | tab「修改例句」：按词查整库例句卡，改原文/译文/顺序/音频；可列 Jisho 真实例句替换或追加 | 默认真写；取消「真写库」才演练（写前备份、写后回读） |
 | 今日选词 | tab「今日选词」：选字幕或作品目录 → 候选/入选/笔记 KPI、词卡分数条与模型理由、标签计划、义项修复与被剔清单 | 默认演练；勾「真写标签」才 `--commit` |
 | 词汇覆盖率 | tab「词汇覆盖率」：可懂度 headline、卡组/已学/严格三条覆盖率条、三套分母对比表、卡组外新词与待激活 chips | 只读 |
-| 每月报告 | tab「每月报告」：留存率、卡片构成、成熟卡/年轻卡比例，原始 JSON 可折叠 | 只读 Anki；每月写一份 `output/reports/ankir/monthly-YYYY-MM.json` |
+| 学习分析 | tab「学习分析」：去重已学词汇量、1–365 天新增速度、留存/成熟度、到期负荷与预测；可生成 Markdown/JSON 报告 | 只读 Anki；写 `output/reports/study/` 与月度 ankiR 报告 |
+| 卡片修正 | tab「卡片修正」：一个词驱动「单词音频 / Sentence HTML / AINote」三种重新生成 | 默认真写；取消「真写库」才演练 |
+| 每季生词 | 今日选词 tab 底部：选一季目录，按 Jiten 通用/作品层阈值出 550–800 词清单 | 默认只出清单；勾「写入季标签」才写 |
 | 在线状态 / 体检 | 右上角两枚小状态点（绿/黄/红），点开是详情与「立即检测 / 跑 doctor」 | 只读 |
 
-六个工具是 `anki_status`、`anki_doctor`、`anki_add_example`、`anki_today_new`、`anki_vocab_cover`、
-`anki_study_report`；面板和工具**共用同一份实现**（`lib/core.js`），所以「点按钮」和「让代理跑」
+13 个工具是 `anki_status`、`anki_doctor`、`anki_add_example`、`anki_edit_example`、`anki_jisho_list`、
+`anki_today_new`、`anki_season_new`、`anki_vocab_cover`、`anki_study_report`、`anki_study_analysis`、
+`anki_word_audio`、`anki_card_fix`、`anki_llm_models`；面板和工具**共用同一份实现**（`lib/core.js`），所以「点按钮」和「让代理跑」
 结果一致，工具返回值也直接喂回对话。
 
-三张 tab 的截图与逐张说明在开头「先看效果」；每个 tab 做什么、写不写库见上表，装法与回退见本节末尾。
+五个 tab 的截图与逐张说明在开头「先看效果」；每个 tab 做什么、写不写库见上表，装法与回退见本节末尾。
 
 ### 上下文注入：代理怎么知道 Anki 开着
 
@@ -276,7 +277,9 @@ $PY = "python"          # 换成你的 Python 3
   另有 `browse`（文件/目录选择器，范围限 `workspaceRoot` 内）与 `report`（读当月报告 JSON）两个只读方法。
 
 已知限制：选择器只在工作区子树里浏览（要选工作区外的字幕，先拷进 `subtitles/`）；`workspaceRoot` 是
-绝对路径，换工作区要改配置；增加例句依赖本机模型端点与 jisho；面板视觉未做浏览器自动化验证。
+绝对路径，换工作区要改配置；增加例句依赖本机模型端点与 jisho。面板的渲染有离线 smoke test
+（`code/plugins/anki-workspace/test/render.test.mjs`，随 `cli.py selfcheck` 跑），但**没有浏览器级
+端到端自动化**——改 tab 视觉后仍要人工截图验收。
 
 ---
 
@@ -284,20 +287,23 @@ $PY = "python"          # 换成你的 Python 3
 
 | 场景 | 命令 |
 |---|---|
-| 开工门禁 / 看入口 / 查参数 | `cli.py doctor`（退出码 1 先修）· `cli.py list` · `cli.py <组> --help` |
+| 开工门禁 / 一键自检 / 看入口 | `cli.py doctor`（退出码 1 先修）· `cli.py selfcheck` · `cli.py list` · `cli.py <组> --help` |
 | 今日选词 / 讲义 | `cli.py today-new "<字幕目录或文件>" [--commit]` · `cli.py daily stats/plan/check/gen` |
+| 每季生词清单 / 学习画像（只读） | `cli.py season-new <字幕目录>` · `cli.py study stats/report` |
 | 弱项 / 库分析（只读） | `cli.py weak today --days 3 --plain` · `cli.py r summary/due/report` |
 | 覆盖率与生词报告 | `cli.py vocab cover/newwords/report/mine_window` |
-| 每集流水线 | `cli.py pipeline prepare/triage` · `cli.py episode --tag … --input-tag 待标记 [--commit]` |
-| 单卡讲解 / 激活 / 挖词 / 配音 | `cli.py cards` · `activate` · `mine` · `audio`（均默认演练） |
+| 每集流水线 | `cli.py pipeline prepare/triage` · `cli.py episode --tag … --input-tag 待标记 [--commit]` · `cli.py pipeline status` |
+| 单卡讲解 / 挖词 / 配音 | `cli.py cards` · `mine` · `audio`（均默认演练）。新卡位置由 Anki 插件 `jiten_reorder` 负责，勿用已退场的 `activate plan/apply`（只留 revert） |
+| 改一张卡的例句 / 按现有两句重写讲解 | `cli.py sentence-edit show/jisho/apply/audio` · `cli.py note-regen gen` |
+| 来源例句卡 ↔ 生词卡振假名对账 | `cli.py derived check`（只读）· `--fix` 演练 · `--fix --commit` 真写 |
 | core6000 补例句 / 找例句 | `cli.py core6000 gen --words "…"` · `cli.py jisho --word <词>` |
 | 讲解加强 / ImmersionKit / 专名 | `cli.py ainote enrich` · `cli.py immersion` · `cli.py proper` |
 | 字幕生词打标 / 回填 Jiten 词频 | `python code\tools\subtitle_tag.py <字幕> --name <名称> --commit` · `python code\analysis\vocab_cover\freq_external.py field --tag "需更新JAR" --remove-tag` |
 | 按 Jiten 名次重排新卡顺序 | Anki 插件 `jiten_reorder`，见 [docs](docs/jiten-reorder-使用说明.md)（只改新卡 `due`） |
-| 备份 / 清临时文件 | `cli.py backup --dest <路径>`（先退出 Anki）· `cli.py temp list` → `temp clean` |
+| 缓存 / 临时文件 / 备份 | `cli.py cache stats/migrate/prune` · `cli.py temp list` → `temp clean` · `cli.py backup --dest <路径>`（先退出 Anki） |
 
-写库类命令一般默认演练、`--commit` 才真写；例外（`core6000_example.py apply`、`today-new` 打标）按
-[技能文档](.dsh/skills/README.md)默认真写。参数用 `cli.py <组> --help` 现查。未纳入统一入口的脚本
+写库类命令一般默认演练、`--commit` 才真写；例外（`core6000_example.py apply`、`today-new` 打标、
+`subtitle_tag.py --name`）按 [技能文档](.dsh/skills/README.md)默认真写。参数用 `cli.py <组> --help` 现查。未纳入统一入口的脚本
 （如 `vocab_cover/` 里的数据链零件）直接调用，见 [architecture §2](docs/architecture.md)。
 
 ---

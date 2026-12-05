@@ -160,7 +160,7 @@ $JD = "$PWD\.dsh\skills\jmdict-lookup\scripts\jmdict.py"    # 工作区根目录
 首次建库（已在 2026-10-24 建过；换机/删库后才需要）：
 
 ```powershell
-& $PY code\oneshot\install_workspace_wheels.py jmdictpy   # 装库（幂等，会更新 pylibs.lock.json）
+& $PY archive\legacy\oneshot\install_workspace_wheels.py jmdictpy   # 装库（幂等，会更新 pylibs.lock.json）
 & $PY $JD build                                          # 下字典 + 建 SQLite（1–3 分钟）
 & $PY $JD status                                         # 复核
 ```
@@ -181,7 +181,7 @@ GitHub Release，受 EDRDG 许可约束；**不用**它做商业分发。
 
 | 现象 | 处理 |
 |---|---|
-| `jmdictpy 没装` / exit 3 | `& $PY code\oneshot\install_workspace_wheels.py jmdictpy` |
+| `jmdictpy 没装` / exit 3 | `& $PY archive\legacy\oneshot\install_workspace_wheels.py jmdictpy` |
 | `词典库还没建` / exit 3 | `& $PY $JD build` |
 | `build` 卡在下载 | 需要 GitHub 可达；公司网/代理挂了就换网，别反复重试 |
 | `未命中` 但词明明存在 | ① 还原成词典形 ② 换汉字/假名写法 ③ 汉字词用 `lookup`、假名用 `reading` ④ 专有名用 `name` |

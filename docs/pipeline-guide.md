@@ -1,6 +1,6 @@
 # 日语字幕卡流水线 · 操作手册
 
-> 状态：active ｜ 最后核实：2026-11-09
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是什么**：一集字幕卡从导入到入库的操作手册 —— 每阶段跑什么命令、判据是什么、闸门在哪。
 **为什么存在**：换作品/换集时照它跑就行，不必读代码；判据与闸门就写在命令旁边。
@@ -54,6 +54,18 @@ $DAT = "$WS\data"             # 快照、缓存、各阶段工作目录
 > 生成时 `gen` 内部机械判一次，脚本在入库前校验一次；入库后只做**回读**（比对写进去的
 > 值，不重算语义规则）。同一件事不再查第二遍 —— 想单独看校验结果时，`pipeline.py verify` /
 > `mine.py verify` / `mine_audio.py verify` 都还在，但都不是必经步骤。
+
+**每集账本（2026-12-05）**：`episode.py` 每跑完一个阶段都会把 status / 时间 / 产物 sha256
+写进 `data/pipeline/state/<集标签 slug>.json`；`pipeline.py split` 与 `mine.py scan` 也会记一笔。
+换集重跑前先看：
+
+```powershell
+& $PY "$WS\code\cli.py" pipeline status          # 这集跑到哪一步了
+& $PY "$WS\code\cli.py" state gate --tag "…" --stage stage2_write   # 上一阶段产物还在吗
+& $PY "$WS\code\cli.py" state record --tag "…" --stage rank --artifact <路径>  # 手工补记
+```
+
+账本是**附加事实来源**，不存在时所有命令照旧；它不会自动删产物或重建。
 
 **路径约定**：`$EXE` = 执行区（上面所有脚本）、`$COM` = 共享库与自检器、
 `$DAT` = 数据（快照 `data/snapshots/`，工作目录 `data/pipeline|vocab|plans|i1|weak/`）、
@@ -287,7 +299,7 @@ PS 侧只能这样加载：本 shell 是受限令牌，`.ps1` 文件跑不了（
 > 另有一类**隐性瑕疵**：`<ruby>` 缺失的孤立 `<rt>`（`<ruby>救<rt>すく</rt></ruby>援<rt>えん</rt>`）。
 > 配对计数查不出来，但渲染时会把这个读音当普通文字显示在词条里。
 > `check_cards.py` / `check_mine.py` 把它列为硬错误（`stray_rt()`），
-> 存量卡用 `code/oneshot/fix_stray_rt.py`（默认演练，`--commit` 才写；产出文件与库一起改）。
+> 存量卡用 `archive/legacy/oneshot/fix_stray_rt.py`（默认演练，`--commit` 才写；产出文件与库一起改）。
 
 ### 2.3 两道质量闸门
 

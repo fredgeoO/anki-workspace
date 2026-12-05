@@ -118,6 +118,6 @@ Get-Content draft.txt -Encoding UTF8 | & $PY $TAGTOOL - --name 随笔 --commit
 
 ## 七、与其它技能的边界
 
-- 新卡排期 → `jp-anki-activate`（`wordlist_due.py` / `subtitle_review.py` 已于 2026-10-23 删除）。
+- 新卡排期 → Anki 插件 `jiten_reorder`（原 `jp-anki-activate` 已退场；`wordlist_due.py` / `subtitle_review.py` 已于 2026-10-23 删除）。
 - 素材生词建卡 → `jp-anki-mine`；专有名词收集 → `jp-anki-proper-noun`；清理 → `jp-anki-triage`；生成 → `jp-anki-generate`；配音 → `jp-anki-audio`。
 - 本技能**只加一个标签**，别的阶段要动卡请加载对应技能。

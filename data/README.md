@@ -1,6 +1,6 @@
 # data/ —— 运行时数据（绝大部分不进 git）
 
-> 状态：active ｜ 最后核实：2026-10-26
+> 状态：active ｜ 最后核实：2026-12-05
 
 这里是脚本的**工作数据**：缓存、中间产物、快照、第三方词典、分析结果。
 原则上**全目录不入库**，只有两样是「源码级」的、进 git 才有意义：
@@ -18,13 +18,13 @@
 | 目录 | 大约 | 是什么 | 能否重建 |
 |---|---|---|---|
 | `snapshots/` | 490 MB | Anki 收藏快照（`*.anki2` / `.db`），每份登记在 `README.json` | 要 Anki 在线，`cli.py backup` 或 `anki_api.Snapshot` 重拍 |
-| `pylibs/` | 320 MB | 工作区本地第三方库（SudachiPy + 词典 + matplotlib） | 删目录即卸载，重装 `code/oneshot/install_workspace_wheels.py` |
+| `pylibs/` | 320 MB | 工作区本地第三方库（SudachiPy + 词典 + matplotlib） | 删目录即卸载，重装 `archive/legacy/oneshot/install_workspace_wheels.py` |
 | `dict/` | 550 MB | JMdict SQLite（`jmdictpy/jmdict.db`），`jmdict-lookup` 用 | 重装 jmdictpy 依赖即可 |
-| `immersion/` | 1.1 GB | ImmersionKit 抓下来的例句缓存 | `cli.py immersion fetch` 重抓 |
+| `immersion/` | 约 620 MB | ImmersionKit 抓下来的对白/媒体：`cache.sqlite3`（17,988 条压缩缓存，约 160 MB）+ `media/`（剧照/原声约 341 MB） | `cli.py immersion fetch` 重抓；缓存用 `cli.py cache stats/migrate/prune` 治理 |
 | `vocab_cover/` | 75 MB | 词汇覆盖率分析的中间产物 / 计划表 | `cli.py vocab cover` 重算 |
 | `evidence/` | 73 MB | 字幕索引等证据链数据 | 重扫字幕生成 |
-| `subtitle_review/` | 18 MB | 字幕打标（`复习::<名称>`）的报告与词表 | `cli.py subtitle-tag` 重跑 |
-| `plans/` | 9 MB | 激活计划（`plan_activate_*.json`）与 `_prev/` 回滚备份 | `cli.py activate plan` 重出 |
+| `subtitle_review/` | 18 MB | 字幕打标（`复习::<名称>`）的报告与词表 | `python code\tools\subtitle_tag.py <字幕> --name <名称> --commit` 重跑（未纳入 cli 入口） |
+| `plans/` | 9 MB | 历史激活计划（`plan_activate_*.json`）与 `_prev/` 回滚备份 | activate 的 plan/apply 已退场（[deprecated §6](../docs/deprecated.md)），只剩 revert；这些文件是回退依据，**别删** |
 | `freq/` | 7 MB | Jiten 动漫词频 CSV | 重新下载 |
 | `pipeline/`、`vocab/`、`core6000/`、`ainote/`、`ruby/`、`weak/`、`i1/` | KB 级 | 每集/每次运行的中间产物、缓存、`backup_*.json` 回滚点 | 重跑对应阶段 |
 | `card_templates/` | 230 KB | 笔记模板 HTML + `applied_templates.json` | **入库**（`applied_templates.json` 除外） |

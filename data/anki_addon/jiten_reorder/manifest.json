@@ -1,7 +1,7 @@
 {
-  "name": "素材卡按 JitenAnimeRank 排位置",
+  "name": "新卡按 JitenAnimeRank 排位置（素材 / 高频6000 / 考级）",
   "package": "jiten_reorder",
-  "mod": 1750000000,
+  "mod": 1764600000,
   "conflicts": [],
   "min_point_version": 45
 }

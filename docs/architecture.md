@@ -1,6 +1,6 @@
 # 架构与内部约定（architecture）
 
-> 状态：active ｜ 最后核实：2026-11-09
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是什么**：工作区的细节层 —— 代码怎么分区、六条约定怎么落地、各子系统的口径与踩坑。
 **为什么存在**：根 README 只讲入口与规矩，[implementation.md](implementation.md) 收数据流与阶段/口径；改代码、加脚本、排查「为什么这样设计」时看这里。
@@ -16,7 +16,7 @@
 | ① 执行区 | **生成卡片这类任务**：字幕卡清理/生成、词汇卡激活、生词入库、挂音频、每日讲义 | 多步、可重复跑；通常要连 AnkiConnect 或派子代理 | `code/execution/`（两个系列各自一个子夹：`core6000/`、`lesson/`，issue #12） |
 | ② 工具区 | **从 edge-TTS 取语音这类能力**：TTS 客户端、音频自检、产出审计、备份、开工体检 | 是「能力」而非「任务」；常被别的脚本 import 或反复调用 | `code/tools/` |
 | ③ 分析区 | **回答学习水平与疑问、出报告**：自评校准、弱词、复习负载、配比方案、字幕覆盖率 | 只读数据源，产出结论/报告 | `code/analysis/` |
-| ④ 单次执行区 | **跑一次就完成的活儿**：探针、快照刷新、一次性修复 | 用完即弃，没有上下游依赖 | `code/oneshot/` |
+| ④ 归档区 | **已退场的孤岛**：一次性探针/修复、离线诊断工具 | 不再日常运行、也不被活跃代码 import | `archive/legacy/`（`oneshot/`、`anki_analyze/`） |
 | ＋ 共享库 | 被多个区 import 的实现与**路径常量** | 只提供服务，不单独当任务跑 | `code/common/` |
 | ＋ 一次性文件区 | **跑一次就该消失的东西**：临时脚本草稿、排查 dump、跑批日志、实验中间产出 | 不进代码库、不做长期依赖；做完一条命令清空 | `temp/` |
 
@@ -31,10 +31,10 @@
 | `code/execution/`（顶层） | `filter_subtitle.py`（入库前的字幕前置筛选）、`pipeline.py`（阶段 0-2）、`cards.py`（**按张**生成 AINote + Sentence HTML：单卡/数张也能跑，不依赖批次）、`note_regen.py`（**卡片修正 · AINote ①②**：按卡上现有两句、用 core6000 同一份提示词 + `render_ainote` 重写 AINote，只写这一个字段）、`activate.py`（阶段 3，**2026-10-12 已退场**，见 [deprecated.md §6](deprecated.md)；新卡 `due` 交给 Anki 插件 `jiten_reorder`）、`mine.py`（阶段 4）、`proper.py`（**专有名词收集**：字幕 → `3-专有词汇`，含 `model/scan/split/gen/verify/write/audio/add`，**不进学习队列**，见 [proper-noun-使用说明](proper-noun-使用说明.md)）、`mine_audio.py`（阶段 5）、`today_new.py`（每日讲义：取 tag `今天学习生词` → 切批 → 合并讲解；没有 tag 不生成；整形/判定/渲染在 `lesson/` 子夹，见下一行）、`ainote_enrich.py`（**高频**：加强某张词汇卡的 AINote 讲解 + 补「语感」，本地模型生成 6 节、只写 AINote、写前备份）、`immersionkit.py`（**按词表**从 ImmersionKit 抓对白例句：选词 → 选句 → 本地模型讲解 → 剧照/原声落地 → 例句卡 + 素材生词卡，默认全程演练） |
 | `code/execution/core6000/` | core6000 系列（issue #12 收进一个文件夹）：`core6000_example.py`（**按需**补例句②：给用户点名的 core6000 词补第二条例句 + 振假名 + 合并讲解 + edge-TTS 配音；入口 `cli.py core6000`）、`core6000_meaning.py`（义项改写，入口 `cli.py meaning`），加按能力抽出的 `core6000_text.py` / `core6000_text2.py` / `core6000_jisho.py` / `core6000_gates.py` / `core6000_render.py` 与模型侧规范 `core6000_example_prompt.md` |
 | `code/execution/lesson/` | 每日讲义系列（issue #12；入口仍是顶层 `today_new.py`）：`lesson_text.py`（teach 整形 / 接续清洗 / Markdown 渲染）、`lesson_check.py`（机械判定：词形/读音/词性、内容问题、渲染后闸门）、`lesson_paths.py`（落盘路径与原子写，`today_new` 与 `lesson_render` 共用）、`lesson_render.py`（manifest + 模型产出 → Markdown，不碰 Anki / LLM）与教学规范 `lesson_local_prompt.md` |
-| `code/tools/` | `doctor.py`（**开工体检**：三件自审 + 废弃符号 + 快照卫生 + 文档状态行 + preflight）、`edge_tts_min.py`（纯标准库 TTS 客户端）、`check_audio.py`（音频自检）、`fix_word_audio.py`（**单词音频读错修复**：`Transliteration` + `Word Audio` 同名覆盖，带 ruby 比对/旧值断言，见 pipeline-guide §8.6）、`audit_mine_outputs.py`（独立复核）、`proper_extract.py`（**专有名词抽取的原子能力**：一段文字 + 背景 → 专名清单，Anki 无关、可单跑、`--no-model` 只跑预扫）、`review_shortlist.py`（判弃块复核短名单）、`backup_anki.py`（备份：工作区 + 收藏库 + 媒体 + 插件 → G: 盘，含校验与 manifest，见 [docs/backup-sop.md](backup-sop.md)）、`temp_clean.py`（`cli.py temp`：一次性文件区 `temp/` 的查看 / 清空，先打印清单再删） |
-| `code/common/` | `anki_api.py`（**Anki 读写唯一接口**：AnkiConnect 传输 + 类型化读写 + 学习记录 + 离线快照 + 防回退自审）、`immersion_api.py`（**ImmersionKit 只读客户端**：搜索/媒体 + 例句清洗/筛选 + 振假名转 `Sentence HTML`，带磁盘缓存；不碰 Anki）、`paths.py`（路径唯一来源）、`check_cards.py`（例句卡自检）、`check_ruby.py`（振假名读音自检）、`check_mine.py`（生词卡自检）、`check_proper.py`（**专有名词卡自检**：判定产出 + 写入载荷两层，`Intro`/`Categories`/`Source` 的机械规则）、`textio.py`（**文本 I/O 与编码的唯一入口**：import 即接管 stdio 为 UTF-8、GBK/BOM/CP932 解码、JSON 安全读、子进程文本模式，含 `check` / `read` / `decode` / `audit` CLI）、`ps-utf8.ps1`（**PowerShell 侧补丁**，用法见 §6.5） |
-| `code/analysis/` | `today_weak.py`（今天/近 N 天答得不好的卡 → 单词名/语法名）、`analyze_revlog.py`（自评按钮校准）、`weak_words_2d_live.py` + `make_weak_list.py`（弱词清单）、`anki_revlog_analysis.py`（每牌组复习量/单卡耗时）、`planning/`、`vocab_cover/`（字幕覆盖率与词汇量：§4；外部词频表排序：§5）、`anki_analyze/`（离线诊断孤岛，见 §7） |
-| `code/oneshot/` | 一次性活儿（用完即弃，现役 13 个）：`install_workspace_wheels.py`（往 `data/pylibs` 装库，见 §6.4）、快照只读探针、残渣修复入口（`fix_bad_arrow` / `fix_text_wrap` / `verify_no_residue` / `fix_stray_rt`）、ImmersionKit 批处理、两个历史迁移（留作「默认演练」写法参考）。用完的挪 `archive/experiments/20261020-oneshot/` |
+| `code/tools/` | `doctor.py`（**开工体检**：三件自审 + 废弃符号 + 快照卫生 + 文档状态行 + preflight）、`selfcheck.py`（**一键自检**：39 个 Python 测试 + 4 个 `.mjs` + 三件自审 + 语法警告门禁）、`cache_admin.py`（`cli.py cache`：网络缓存统计/迁移/清理）、`check_derived.py`（**来源卡 ↔ 生词卡 `Sentence HTML` 对账**，默认只读，`--fix --commit` 才写）、`edge_tts_min.py`（纯标准库 TTS 客户端）、`check_audio.py`（音频自检）、`fix_word_audio.py`（**单词音频读错修复**：`Transliteration` + `Word Audio` 同名覆盖，带 ruby 比对/旧值断言，见 pipeline-guide §8.6）、`audit_mine_outputs.py`（独立复核）、`proper_extract.py`（**专有名词抽取的原子能力**：一段文字 + 背景 → 专名清单，Anki 无关、可单跑、`--no-model` 只跑预扫）、`review_shortlist.py`（判弃块复核短名单）、`backup_anki.py`（备份：工作区 + 收藏库 + 媒体 + 插件 → G: 盘，含校验与 manifest，见 [docs/backup-sop.md](backup-sop.md)）、`temp_clean.py`（`cli.py temp`：一次性文件区 `temp/` 的查看 / 清空，先打印清单再删） |
+| `code/common/` | `anki_api.py`（**Anki 读写唯一接口**：AnkiConnect 传输 + 类型化读写 + 学习记录 + 离线快照 + 防回退自审）、`immersion_api.py`（**ImmersionKit 只读客户端**：搜索/媒体 + 例句清洗/筛选 + 振假名转 `Sentence HTML`，缓存走 SQLite；不碰 Anki）、`cache_store.py`（**网络缓存 SQLite 后端**：zlib 压缩、线程本地连接、迁移/清理）、`pipeline_state.py`（**每集账本**：阶段进度 + 产物哈希 + `gate`）、`paths.py`（路径唯一来源）、`check_cards.py`（例句卡自检）、`check_ruby.py`（振假名读音自检）、`check_mine.py`（生词卡自检）、`check_proper.py`（**专有名词卡自检**：判定产出 + 写入载荷两层，`Intro`/`Categories`/`Source` 的机械规则）、`textio.py`（**文本 I/O 与编码的唯一入口**：import 即接管 stdio 为 UTF-8、GBK/BOM/CP932 解码、JSON 安全读、子进程文本模式，含 `check` / `read` / `decode` / `audit` CLI）、`ps-utf8.ps1`（**PowerShell 侧补丁**，用法见 §6.5） |
+| `code/analysis/` | `today_weak.py`（今天/近 N 天答得不好的卡 → 单词名/语法名）、`analyze_revlog.py`（自评按钮校准）、`weak_words_2d_live.py` + `make_weak_list.py`（弱词清单）、`anki_revlog_analysis.py`（每牌组复习量/单卡耗时）、`planning/`、`vocab_cover/`（字幕覆盖率与词汇量：§4；外部词频表排序：§5） |
+| `archive/legacy/` | 已退场的两个孤岛（**只作历史参考，不保证能跑**）：`oneshot/`（原 `code/oneshot/` 的 13 个一次性脚本，含 `install_workspace_wheels.py`，装库见 §6.4）、`anki_analyze/`（原 `code/analysis/anki_analyze/` 的 18 个离线诊断脚本）。`anki_api.py audit` 与 `doctor` 都不再扫这里，见 [README](../archive/legacy/README.md) |
 
 ---
 
@@ -434,7 +434,7 @@ ad-hoc 的 python 一行加 `-X utf8`。
 SudachiPy + SudachiDict Core（日语形态素分析，词典解包后是大头）+ matplotlib，
 供 `vocab_cover` 用。脚本通过 `_deps.add_pylibs()` 把它 append 到 `sys.path`，
 **不进系统环境**，删目录即卸载。
-重装：`python code/oneshot/install_workspace_wheels.py`（默认装 sudachipy、
+重装：`python archive/legacy/oneshot/install_workspace_wheels.py`（默认装 sudachipy、
 sudachidict_core、matplotlib；版本锁在 `data/pylibs.lock.json`）。
 
 **为什么需要这个绕路**：当前沙箱下 pip 有两个坑 ——
@@ -454,14 +454,13 @@ unidic-lite / ipadic 没有 wheel，故改用带 wheel 的 SudachiDict Core）�
 
 ## 7. 已知例外与孤岛
 
-- **`code/analysis/anki_analyze/`**（18 个脚本）是一个**离线诊断孤岛**：绝大多数脚本读同目录的
-  `collection_snapshot.anki2`，该文件当前不存在。要启用先跑
-  `python code/analysis/anki_analyze/introspect.py` —— 它把 `%APPDATA%\Anki2\账户 1\collection.anki2`
-  复制成本地快照（**先关 Anki**，否则副本可能不一致）并打印表结构。
-  它直接用 `sqlite3` 读库，是「唯一 Anki 访问点」约定的**已知例外**（与 `code/oneshot/` 同级）：
-  `anki_api.py audit` 把它们列成**第二期待办**，不挡路。
-- **`code/oneshot/`**：探针与一次性修复，用完即弃（现役 13 个，见 §1 表）；它是
-  「唯一 Anki 访问点」的已知例外之一。用完的脚本挪 `archive/experiments/`。
+- **`archive/legacy/anki_analyze/`**（原 `code/analysis/anki_analyze/`，18 个脚本）是**已归档的离线诊断孤岛**：
+  绝大多数脚本读同目录的 `collection_snapshot.anki2`，该文件当前不存在。要用先读
+  `archive/legacy/README.md`；它直接用 `sqlite3` 读库，历史上是「唯一 Anki 访问点」的已知例外。
+  2026-12-05 起搬进 `archive/`，`anki_api.py audit` 与 `doctor` 都不再扫它。
+- **`archive/legacy/oneshot/`**（原 `code/oneshot/`，13 个脚本）：一次性探针、修复与迁移，
+  用完即弃；同样已归档，不再计入审计。新的临时验证放 `temp/`，要留档的放
+  `archive/experiments/`。
 - **`code/tools/backup_anki.py`** 是**文件级**例外：备份必须在 **Anki 完全关闭**时跑，
   那时 AnkiConnect 不可用 —— 它直连 8765 探「Anki 还开着吗」，并用 `sqlite3` 核对备份副本。
 - **`archive/experiments/`**：探索期产物，只作参考、不保证能跑，
@@ -469,7 +468,64 @@ unidic-lite / ipadic 没有 wheel，故改用带 wheel 的 SudachiDict Core）�
 
 ---
 
-## 8. 待办（已立项、未做）
+## 8. 每集账本 `state.json`（2026-12-05 落地）
 
-- **每集流水线的 `state.json` 状态机**（阶段 0-5 断点恢复）：只留设计备忘，
-  见 [docs/plans/](plans/)。
+- **已实现**：`code/common/pipeline_state.py` 写 `data/pipeline/state/<集标签 slug>.json`，
+  记录每个阶段的 status / 时间 / 产物 sha256。`episode.py` 每跑完一个阶段自动记一笔，
+  `pipeline.py split` 与 `mine.py scan` 也会记；手工跑其余阶段可用
+  `cli.py state record --tag … --stage … --artifact …` 补记。
+- **入口**：`cli.py state status|record|gate`；`cli.py pipeline status` 是别名。
+  `gate` 在跑下一阶段前检查上一阶段产物是否还在、有没有被改过。
+- **仍未做**：按 `<作品>/<集>` 隔离 `data/pipeline/gen/` 与 `data/vocab/` 的中间产物。
+  那要改所有下游路径，风险高；账本先把「进度与哈希」变成确定判断，隔离留作下一步。
+  设计背景见 [docs/plans/2026-10-10-每集状态机设计备忘.md](plans/2026-10-10-每集状态机设计备忘.md)。
+
+## 9. 网络缓存治理（2026-12-05）
+
+`data/immersion/cache/` 曾经是 **17,988 个 JSON / 748 MB** 的零散文件；现已全部导入
+`data/immersion/cache.sqlite3`（zlib 压缩后约 **160 MB**），旧 JSON 在「全部 17,988 个 key
+已入库 + 随机抽 20 条内容逐字节一致」后删除。
+
+```powershell
+& $PY "$WS\code\cli.py" cache stats            # 条目/原始体积/压缩后/库大小
+& $PY "$WS\code\cli.py" cache migrate          # 旧 JSON → SQLite（默认保留旧文件）
+& $PY "$WS\code\cli.py" cache purge-legacy     # 演练：只删 DB 已有同 key 的旧 JSON
+& $PY "$WS\code\cli.py" cache prune --days 180 # 演练：按最近访问时间清
+& $PY "$WS\code\cli.py" cache vacuum
+```
+
+`immersion_api.get_json` 优先读 SQLite；DB 没命中时回退旧 JSON 并顺手导入。
+`CacheStore` 用线程本地连接 + WAL，并发抓取不会互相锁死；缓存键算法不变
+（`sha1(path?query)[:20]`），迁移前后命中同一批请求。
+
+## 10. 换机 / 他人接入：配置都收在哪
+
+这份工作区没有单独的 `config.json`，但**需要改的只有这几处**，不要散着改：
+
+| 要改什么 | 唯一落点 |
+|---|---|
+| 牌组名、词形字段候选、JLPT 标签前缀 | `code/common/jp_decks.py`（`DECK_*` / `WORD_FIELDS_*` / `KAOKYU_MODEL`） |
+| 工作区路径、数据/输出目录 | `code/common/paths.py`（`WSP.*`；相对 `ROOT` 推导） |
+| 本机 Anki 资料夹 | `code/common/paths.py` 的 `ANKI_PROFILE`；可用环境变量 `ANKI_PROFILE` 覆盖（默认 `%APPDATA%/Anki2/账户 1`） |
+| 时区 / 日界 | `code/analysis/study_profile.py` 从收藏的 `creationOffset` / `rollover` 读，不写死 |
+| DSH 插件的工作区、解释器、时区 | `code/plugins/anki-workspace/cordis.patch.yml` 的 `workspaceRoot` / `pythonPath` / `timeZone` |
+| 依赖版本 | `data/pylibs.lock.json`（重装脚本见 `archive/legacy/oneshot/install_workspace_wheels.py`） |
+
+Python 侧只要求 **3.10+**（`pyproject.toml` 的 `requires-python`；代码用到
+`from __future__ import annotations` 与标准库语法）。各目录 `__pycache__` 里的
+3.10/3.12/3.14 编译缓存是历史残留，不是运行时依赖。换机后跑 `cli.py doctor` +
+`cli.py selfcheck` 就能看出缺什么。
+
+## 11. 已知代码债（2026-12-05 明确未做）
+
+这些不是忘了，是**刻意没在本轮动**；动之前先读这一节，别直接大改：
+
+| 代码债 | 现状 | 建议的下一步 |
+|---|---|---|
+| 巨石脚本 | `core6000_example.py` ~115 KB、`today_new.py` ~86 KB、`mine.py` ~78 KB、插件 `client.js` ~240 KB；`core6000/` 与 `lesson/` 已按能力抽出纯函数层 | 按**命令边界**继续抽（core6000 的 gen/tts/apply、mine 的 scan/split/gen/write、client 的每个 tab 一个组件文件），每次抽完跑 `selfcheck`；不要一次性改成包导入 |
+| 标准包结构 | 仍是 `sys.path.insert` + 扁平导入；`test_import_guard.py` 用白名单兜底 | 先让每个系列有 `__init__.py` + 相对导入的试点，再迁 `cli.py`；`pyproject.toml` 已声明 `requires-python`，但仓库不安装成包 |
+| AnkiConnect 全量读取 | 每次 `today-new` / `tag` 仍要 ~20 秒；`implementation.md` 已记录代价 | 先验证 `edited:` 检索 + 删除笔记 + 跨设备 `mod` 漂移，再做增量索引；宁慢勿错 |
+| Web 面板浏览器 E2E | 只有离线渲染 smoke（`render.test.mjs`），无 Playwright | 加一个只跑 5 个 tab 打开/切换/无控制台错误的 Playwright smoke；依赖装在工作区内，不污染系统 |
+
+`selfcheck` 已经会把 Python/Node 测试、三件自审和语法警告跑成一条命令；上面这些改动
+每次都要先过它。

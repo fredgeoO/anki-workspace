@@ -189,5 +189,5 @@ Anki 浏览器正开着看那张卡时，写入可能不刷新——切走再切
 
 ---
 
-**本技能只做这两个字段。** 清理（阶段 1）→ `jp-anki-triage`；激活 → `jp-anki-activate`；
+**本技能只做这两个字段。** 清理（阶段 1）→ `jp-anki-triage`；（阶段 3「激活」已退场：新卡位置由 Anki 插件 jiten_reorder 负责）；
 挖生词 → `jp-anki-mine`；配音 → `jp-anki-audio`；整集编排 → `jp-anki-pipeline` / `cli.py episode`。

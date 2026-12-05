@@ -1,6 +1,6 @@
 # AGENTS.md —— anki-workspace 地图
 
-> 状态：active ｜ 最后核实：2026-11-10
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是工作区地图，不是手册。** 只写：这是什么、去哪找、什么不能碰。细节都在链接的文件里，
 按需单点打开；不要为了「了解工作区」通读 README 或 architecture。
@@ -25,6 +25,7 @@
 ```powershell
 $WS = "<工作区根>"; $PY = "python"
 & $PY "$WS\code\cli.py" doctor        # 0=全绿 2=提示 1=阻塞；先修再做
+& $PY "$WS\code\cli.py" selfcheck     # 全量测试 + 三件自审 + 语法门禁（改完代码跑）
 & $PY "$WS\code\cli.py" list          # 组 → 真实脚本（永远比文档新）
 & $PY "$WS\code\cli.py" <组> --help   # 参数现查
 & $PY "$WS\code\tests\test_llm_out.py"    # 回归：单文件直跑，全离线，几秒
@@ -41,8 +42,9 @@ $WS = "<工作区根>"; $PY = "python"
 | 代码结构、共享库、加新脚本的规矩 | [code/README.md](code/README.md) |
 | Anki 库结构 / 笔记类型 / 字段名 / 标签口径 | [docs/anki-library.md](docs/anki-library.md) |
 | 该读哪份文档、阅读预算、禁读清单 | [docs/README.md](docs/README.md) |
-| 每集流水线的判据与命令 | [docs/pipeline-guide.md](docs/pipeline-guide.md) |
+| 每集流水线的判据、命令与账本 | [docs/pipeline-guide.md](docs/pipeline-guide.md)；`cli.py pipeline status` |
 | 数据流 / 选词打分 / 覆盖率口径 / 测试矩阵 | [docs/implementation.md](docs/implementation.md) |
+| 网络缓存治理（SQLite） | `cli.py cache stats`；[docs/architecture.md §9](docs/architecture.md) |
 | 架构约定 / doctor 口径 / 环境坑 | [docs/architecture.md](docs/architecture.md) |
 | 排障顺序与踩坑复盘 | [docs/troubleshooting/README.md](docs/troubleshooting/README.md) |
 | 备份与恢复（唯一权威） | [docs/backup-sop.md](docs/backup-sop.md) |

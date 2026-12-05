@@ -1,16 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""jimaku_dl.py —— 从 jimaku.cc 按作品+集数下载字幕（默认只要 Netflix 日文字幕）。
+"""jimaku_dl.py —— 从 jimaku.cc 按作品+集数下载字幕。
+
+通用部分（找条目 / 鉴权 / 下文件 / size·md5 查重 / 落盘）不依赖任何发布组命名习惯；
+「要哪一版」由调用方决定，两条路：
+  默认          —— 内置档：只要文件名含 netflix 的日语字幕，缺了退出 3 列替代清单问人。
+  --pick <正则> —— 你自己给一个匹配文件名的正则（对全名不区分大小写），命中即下载，
+                   不再做 Netflix / 语言过滤——用了 --pick 就是点名，脚本不拦、不问。
 
 用法：
   python jimaku_dl.py --query "Seitokai ni mo Ana wa Aru" --episode 5 --dest "subtitles\\Seitokai ni mo Ana wa Aru!"
-  python jimaku_dl.py --entry 12682 --episode 5 --list
+  python jimaku_dl.py --entry 12875 --list                      # 先看全量清单再决定 --pick
+  python jimaku_dl.py --entry 12875 --dest "subtitles\\Fool Night" --pick "\\[JPN\\]"
 
 退出码：
   0  成功（已下载，或目标文件已存在）
-  2  该集在 jimaku 上没有任何字幕文件（尚未入库）
-  3  该集有字幕，但没有 Netflix 版本（stdout 列出可用替代，等用户决定）
-  4  没有 Netflix 版本且 --any 也未指定 / 未找到条目 —— 需要向用户询问
+  2  没有任何命中（默认档＝该集尚未入库；--pick 档＝正则没匹配到东西）
+  3  默认档：有字幕但没有 Netflix 版本（stdout/stderr 列出可用替代，等用户决定）
+  4  未找到条目 —— 需要向用户询问
   1  参数或网络错误
 
 API key 查找顺序：--api-key → $env:DSH_JIMAKU_API_KEY。不要把 key 写进代码或文档。
@@ -105,7 +112,7 @@ def find_entry(query, key, entry_id=None):
 
 
 NETFLIX = re.compile(r'netflix', re.I)
-JAPANESE = re.compile(r'\u3040-\u309f\u30a0-\u30ff')
+JAPANESE = re.compile('\u3040-\u309f\u30a0-\u30ff')
 
 
 def _md5_bytes(data):
@@ -120,37 +127,71 @@ def _md5(path):
     return h.hexdigest()
 
 
-def classify(files, episode):
-    """返回 (netflix_hits, others)。episode=None 时不过滤集数。"""
-    ep_pat = None
-    if episode is not None:
-        ep = int(episode)
-        ep_pat = re.compile(
-            rf'(?:S\d{{2}}E{ep:02d}|S\dE{ep}(?!\d)|第\s*0?{ep}\s*[话話話]|(?<![\d-])[-\s _]?{ep:02d}(?![\d])|(?<![\d.\-])[-\s _]{ep}(?![\d]))'
-        )
-    netflix, others = [], []
-    for f in files:
-        name = f['name']
-        if not name.lower().endswith(('.srt', '.ass', '.vtt')):
-            continue
-        if ep_pat and not ep_pat.search(name):
-            continue
-        if NETFLIX.search(name):
-            netflix.append(f)
-        else:
-            others.append(f)
-    return netflix, others
+def ep_matcher(episode):
+    """集数匹配（对文件名的 best-effort）。episode=None 时恒真。
+
+    先剥掉 `SxxExx` / `第N话` 形式的季集号再找裸集数，否则 `E01.副标题含 E02`
+    这类文件名会被当成同时属于两集。
+    """
+    if episode is None:
+        return lambda name: True
+    ep = int(episode)
+    tag_re = re.compile(r'S\d{2}E\d{2,}|S\dE\d+(?!\d)|第\s*\d+\s*[话話话]', re.I)
+    bare = re.compile(
+        rf'(?:^|[\s\-_])(?:{_num(ep)})(?=$|[\s\-_.（【\[(])'
+    )
+
+    def match(name):
+        for m in tag_re.finditer(name):
+            t = m.group(0)
+            if re.search(rf'E{ep:02d}(?!\d)', t, re.I) or re.search(rf'E{ep}(?!\d)', t, re.I) \
+                    or re.search(rf'第\s*0?{ep}\s*[话話话]', t):
+                return True
+        return bool(bare.search(tag_re.sub(' ', name)))
+
+    return match
+
+
+def _num(ep):
+    """裸集数写法：1 / 01（0 开头时不能再跟数字）。"""
+    return f'0?{ep}' if ep >= 10 else f'(?:{ep}|0{ep})'
+
+
+def pick_files(files, episode, pick_re, lang):
+    """返回要下载的清单。
+
+    --pick：只要文件名匹配正则（不区分大小写）就下载，不做 Netflix / 语言判断。
+    默认档：Netflix 日语优先；others 是「同集非 Netflix」的替代清单（供退出码 3 报告）。
+    """
+    sub = ep_matcher(episode)
+    subs = [f for f in files
+            if f['name'].lower().endswith(('.srt', '.ass', '.vtt')) and sub(f['name'])]
+
+    if pick_re is not None:
+        return [f for f in subs if pick_re.search(f['name'])], [], 'pick'
+
+    def keep(f):
+        n = f['name'].lower()
+        if lang and lang != 'any' and f'.{lang}' in n.replace('[', '.').replace(']', ''):
+            return True
+        return bool(JAPANESE.search(f['name']))
+
+    netflix = [f for f in subs if NETFLIX.search(f['name']) and keep(f)]
+    others = [f for f in subs if not NETFLIX.search(f['name']) and keep(f)]
+    return netflix, others, 'default'
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Download Netflix subtitles from jimaku.cc')
+    ap = argparse.ArgumentParser(description='Download subtitles from jimaku.cc')
     ap.add_argument('--query', help='作品名（罗马字/日文/英文均可，模糊搜索）')
     ap.add_argument('--entry', type=int, help='jimaku entry id（与 --query 二选一）')
-    ap.add_argument('--episode', type=int, help='集数（TV 条目必填）')
+    ap.add_argument('--episode', type=int, help='集数（TV 条目必填；省略＝该条目全部字幕）')
     ap.add_argument('--dest', required=True, help='保存目录（工作区内）')
-    ap.add_argument('--lang', default='ja', help='只保留文件名含该语言标记或含日文字形的文件（默认 ja）')
-    ap.add_argument('--any', action='store_true', help='没有 Netflix 版时下载任意日语字幕替代')
-    ap.add_argument('--list', action='store_true', help='只列该集可用文件，不下载')
+    ap.add_argument('--lang', default='ja', help='默认档的语言过滤，默认 ja；any 关闭')
+    ap.add_argument('--pick', metavar='REGEX',
+                    help='自选正则（对文件名不区分大小写），命中即下载，绕过 Netflix/语言过滤')
+    ap.add_argument('--any', action='store_true', help='默认档：没有 Netflix 版时下载任意日语替代')
+    ap.add_argument('--list', action='store_true', help='只列可用文件，不下载')
     ap.add_argument('--api-key', help='jimaku API key（默认读 $env:DSH_JIMAKU_API_KEY）')
     args = ap.parse_args()
 
@@ -162,6 +203,14 @@ def main():
         log('需要 --query 或 --entry')
         return 1
 
+    pick_re = None
+    if args.pick is not None:
+        try:
+            pick_re = re.compile(args.pick, re.I)
+        except re.error as e:
+            log(f'--pick 正则无效：{e}')
+            return 1
+
     entry = find_entry(args.query or '', key, args.entry)
     if not entry:
         log(f'jimaku 上找不到条目：{args.query!r}')
@@ -170,56 +219,38 @@ def main():
     log(f"entry {eid}: {entry.get('name')} / {entry.get('english_name') or ''} "
         f"(japanese: {entry.get('japanese_name') or ''})")
 
-    url = f'{BASE}/api/entries/{eid}/files'
-    if args.episode is not None and not entry.get('flags', {}).get('movie'):
-        url += f'?episode={args.episode}'
+    # 服务端 ?episode= 只是 best-effort：一律拉全量，自己按文件名匹配，结果更稳。
     try:
-        files = api_get(url, key)
+        files_all = api_get(f'{BASE}/api/entries/{eid}/files', key)
     except Exception as e:
         log(f'files ERR {e}')
-        files = []
-    # episode 过滤是 best-effort，兜底再拉全量自己匹配
-    if not files and args.episode is not None:
-        try:
-            files_all = api_get(f'{BASE}/api/entries/{eid}/files', key)
-        except Exception as e:
-            log(f'files ERR {e}')
-            return 1
-        netflix, others = classify(files_all, args.episode)
-    else:
-        netflix, others = classify(files, args.episode)
-
-    # 语言过滤：Netflix ja[cc] 或文件名含日文
-    def keep(f):
-        n = f['name'].lower()
-        if args.lang and args.lang != 'any' and f'.{args.lang}' in n.replace('[', '.').replace(']', ''):
-            return True
-        return bool(JAPANESE.search(f['name']))
-
-    netflix = [f for f in netflix if keep(f)]
-    others = [f for f in others if keep(f)]
+        return 1
+    picked, others, mode = pick_files(files_all, args.episode, pick_re, args.lang)
 
     if args.list:
-        print(json.dumps({'entry': eid, 'netflix': netflix, 'others': others},
+        print(json.dumps({'entry': eid, 'mode': mode, 'picked': picked,
+                          'others': others,
+                          'all': [{'name': f['name'], 'size': f['size']} for f in files_all]},
                          ensure_ascii=False, indent=1))
-        return 0 if (netflix or others) else 2
+        return 0 if (picked or others) else 2
 
-    if not netflix and not others:
-        log(f'第 {args.episode} 集在 jimaku 上还没有任何字幕文件（entry {eid}）。')
-        return 2
+    if not picked:
+        if mode == 'pick':
+            log(f'--pick {args.pick!r} 没有匹配到文件（第 {args.episode} 集）。可先 --list 看全量清单。')
+            return 2
+        if not others:
+            log(f'第 {args.episode} 集在 jimaku 上还没有任何字幕文件（entry {eid}）。')
+            return 2
+        if not args.any:
+            log('该集没有 Netflix 字幕。可用替代：')
+            for f in others:
+                log(f"  {f['name']}  ({f['size']} bytes)")
+            log('需要替代请带 --any 重跑（或 --pick 自选正则），或向用户确认要哪一种。')
+            return 3
+        picked = others
 
     dest = __import__('pathlib').Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)
-
-    picked = netflix
-    if not picked:
-        if not args.any:
-            log(f'第 {args.episode} 集没有 Netflix 字幕。可用替代：')
-            for f in others:
-                log(f"  {f['name']}  ({f['size']} bytes)")
-            log('需要替代请带 --any 重跑，或向用户确认要哪一种。')
-            return 3
-        picked = others
 
     saved, skipped, dedup = 0, 0, 0
     seen = {}          # (size, md5) -> 已保存的文件名
@@ -247,8 +278,8 @@ def main():
         ok = 'OK' if len(data) == f['size'] else f"大小不符（{len(data)} != {f['size']}）"
         log(f'saved: {out.name}  {len(data)} bytes  {ok}')
         saved += 1
-    print(json.dumps({'entry': eid, 'saved': saved, 'skipped': skipped, 'dedup': dedup,
-                      'source': 'netflix' if netflix else 'fallback'}, ensure_ascii=False))
+    print(json.dumps({'entry': eid, 'mode': mode, 'saved': saved, 'skipped': skipped,
+                      'dedup': dedup}, ensure_ascii=False))
     return 0
 
 

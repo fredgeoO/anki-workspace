@@ -66,5 +66,6 @@ subtitles/
 ## 加一集的流程
 
 1. 在 `subtitles/<作品名>/` 下放 `.srt`；需要导卡版就再建 `anki/` 子目录。
-2. 找入口：`cli.py list` —— 字幕筛选是 `filter_subtitle`，整集流水线是 `episode`。
+2. 找入口：`cli.py list` —— 整集流水线是 `episode`；字幕筛选没有 cli 组，直跑
+   `python code\execution\filter_subtitle.py`（见 [pipeline-guide §0.2](../docs/pipeline-guide.md)）。
 3. 再查参数：`cli.py <组> --help`。用法永远以 `--help` 为准，本文只讲「文件放哪」。

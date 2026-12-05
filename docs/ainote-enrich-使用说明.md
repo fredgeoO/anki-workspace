@@ -10,11 +10,13 @@
 以前每次要在对话里手写 HTML；现在一条命令跑完：
 
 ```
-本地模型生成 6 节  →  机械闸门  →  （人看一眼）→  备份旧值  →  只写 AINote
+本地模型生成 5 节  →  机械闸门  →  （人看一眼）→  备份旧值  →  只写 AINote
 ```
 
 **只写 `AINote` 一个字段**。Word / Sentence / Sentence HTML / Sentence Translation /
 音频 / 标签 / deck / due 一律不动。这不是修卡，是改教学文案。
+最终写进卡上的是 **6 节**：第 1 节「中文翻译」直接取卡的 `Sentence Translation`（模型不参与），
+其余 5 节由模型生成、逐节过闸门。
 
 ## 二、命令
 
@@ -43,7 +45,7 @@ $PY = "python"
 | `--word 分際` | `Word` 字段**精确**匹配（Anki 的 `Word:` 会带回近似词与非词汇卡，脚本都会再过滤） |
 | `--query 'tag:素材生词'` | Anki 搜索语法；自动限定 `Japanese Vocabulary` 模型 |
 
-## 三、写进 AINote 的 6 节
+## 三、写进 AINote 的 6 节（模型只生成第 2–6 节）
 
 ```
 1. 中文翻译          ← 直接取卡的 Sentence Translation，模型不参与（原句信息不丢）

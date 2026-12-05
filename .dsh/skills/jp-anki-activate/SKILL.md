@@ -8,6 +8,8 @@ description: anki-workspace 的**阶段 3 · 激活（2026-10-12 已退场）**�
 > **已退场（2026-10-12）**：新卡 `due` 改由 Anki 插件 `jiten_reorder` 负责
 > （[jiten-reorder-使用说明](../../../docs/jiten-reorder-使用说明.md)）。本技能只留作历史参考
 > 与旧批次 `revert`，**正常任务不要执行 `plan` / `apply`**。
+> 下面「报告 / 计划 / 执行」各节是**退场前的用法存档，仅供查阅**；现役动作只有
+> `activate.py revert --commit`（还原旧批次并重读回退）。
 
 本技能覆盖**一件事**：把例句卡里遇到、但词汇卡组里**还没学过**的词，提前排进学习队列。
 

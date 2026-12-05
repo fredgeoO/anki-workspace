@@ -63,7 +63,7 @@ $DAT = "$WS\data"
 - `code\analysis\analyze_revlog.py`、`weak_words_2d_live.py`、`make_weak_list.py` —— 复习日志与弱词分析（默认取 live 收藏的只读副本；位置参数给显式库路径只用于复现历史）。
 - `code\analysis\planning\anki_plan.py` —— 学习量/配比模拟。
 - 报告写进 `docs/reports/`，命名沿用既有风格（如 `日语学习诊断报告.md`、`anki学习报告-YYYY-MM-DD.md`）。
-- `code\analysis\anki_analyze\` 是个离线工具岛：18 个脚本读同目录的 `collection_snapshot.anki2`，该文件**当前不存在**；要启用先跑 `& $PY "$AN\anki_analyze\introspect.py"` —— 它把 `%APPDATA%\Anki2\账户 1\collection.anki2` 复制成本地快照（**先关 Anki**，否则副本可能不一致），并打印表结构。这是「唯一 Anki 访问点」约定的**已知例外**（与 `oneshot/` 同级）。
+- `archive/legacy/anki_analyze/` 是**已归档**的离线工具岛（原 `code\analysis\anki_analyze\`）：18 个脚本读同目录的 `collection_snapshot.anki2`，该文件**当前不存在**；只作历史参考，不保证能跑。日常弱项分析不要走它。
 
 ## 四、收工汇报
 
@@ -71,4 +71,4 @@ $DAT = "$WS\data"
 
 ---
 
-**本技能只做弱项分析。** 每日讲义 → `jp-anki-daily-lesson`；核心6000 补例句 → `jp-anki-core6000-example`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-activate` / `jp-anki-mine` / `jp-anki-audio`。
+**本技能只做弱项分析。** 每日讲义 → `jp-anki-daily-lesson`；核心6000 补例句 → `jp-anki-core6000-example`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-mine` / `jp-anki-audio`（阶段 3「激活」已退场，新卡位置由 Anki 插件 jiten_reorder 负责）。

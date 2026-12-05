@@ -1,6 +1,6 @@
 # code/ —— 代码地图与写码约定
 
-> 状态：active ｜ 最后核实：2026-11-10
+> 状态：active ｜ 最后核实：2026-12-05
 
 这里是工作区的可复用代码。**统一入口是 `cli.py`**：它只做「组 → 脚本」映射与参数透传，
 不含业务逻辑。想知道全部组和真实脚本路径，跑 `python code/cli.py list`；参数用
@@ -28,16 +28,17 @@
 | `common/card_prompt.py` | 讲解/振假名提示词组装（规则正本仍是 `execution/card_rules.md`） |
 | `common/jmdict_check.py` | JMdict 核验：词形/读音/词性对词典；只读词典，不写 Anki |
 | `common/immersion_api.py` | ImmersionKit 只读客户端（搜索/媒体/缓存），不碰 Anki |
+| `common/cache_store.py` | **网络缓存 SQLite 后端**：key→JSON、zlib 压缩、线程本地连接、迁移/清理（不是 Anki 库） |
+| `common/pipeline_state.py` | **每集账本**：`data/pipeline/state/<slug>.json`，阶段进度 + 产物 sha256 + `gate` |
 | `common/check_*.py` | 闸门：卡片结构、生词、读音、专名。退出码即结论 |
 | `common/local_llm.py` | 本地模型客户端**转发层**；实现正本在全局技能 `~/.dsh/skills/local-llm/scripts/local_llm.py` |
 | `execution/` | 各阶段：`episode.py` `pipeline.py` `mine.py` `mine_audio.py` `cards.py` `note_regen.py`（卡片修正 · AINote ①②） `sentence_edit.py`（修改例句：替换/排序/删除 + 振假名/译文/配音；`audio` 子命令按现有文本重配 mp3） `activate.py` `today_new.py` `ainote_enrich.py` `proper.py` `immersionkit.py` `filter_subtitle.py` `reposition.py`；系列子夹见下两行 |
 | `execution/core6000/` | core6000 系列：`core6000_example.py`（入口 `cli.py core6000`）、`core6000_meaning.py`（入口 `cli.py meaning`）+ `core6000_text.py` `core6000_text2.py` `core6000_jisho.py` `core6000_gates.py` `core6000_render.py` + `core6000_example_prompt.md` |
 | `execution/lesson/` | 每日讲义系列（入口仍是 `today_new.py`）：`lesson_text.py` `lesson_check.py` `lesson_paths.py` `lesson_render.py` + `lesson_local_prompt.md` |
 | `execution/card_rules.md` | 讲解 / 振假名规则正本；改提示词先看它 |
-| `tools/` | `doctor.py` `temp_clean.py` `edge_tts_min.py` `check_audio.py` `backup_anki.py` `subtitle_tag.py` `today_new_words.py` `season_new_words.py` `rank_gate.py` `unranked.py` `proper_extract.py` `jisho_example.py` 等可复用能力 |
+| `tools/` | `doctor.py` `selfcheck.py` `cache_admin.py` `check_derived.py`（来源卡↔生词卡 HTML 对账） `temp_clean.py` `edge_tts_min.py` `check_audio.py` `backup_anki.py` `subtitle_tag.py` `today_new_words.py` `season_new_words.py` `rank_gate.py` `unranked.py` `proper_extract.py` `jisho_example.py` 等可复用能力 |
 | `analysis/` | 弱项与词汇分析（`today_weak.py`、`vocab_cover/`）；学习分析 `study_profile.py`（`cli.py study stats/report`，只读，去重词汇量/速度/留存/负荷）；ankiR 报告入口 `ankir.py` + `ankir_bridge.R`（只读，见技能 `jp-anki-r-analysis`） |
-| `oneshot/` | 一次性探针/迁移：不维护，**不要照抄**；用完的挪 `archive/` |
-| `tests/` | 回归测试，直接跑单个文件：`& $PY code\tests\test_llm_out.py` |
+| `tests/` | 回归测试（39 个），直接跑单个文件：`& $PY code\tests\test_llm_out.py`；全量用 `cli.py selfcheck` |
 | `plugins/anki-workspace/` | DSH 插件（desktop profile）：十三个 Agent 工具 + 每轮 `<anki-workspace>` 上下文 + Web 面板（含学习分析 tab）；不直接读写 Anki，动作落回 `cli.py` / `anki_api.py` |
 
 ## 2. 加新代码
@@ -47,8 +48,9 @@
    `execution/core6000/`、`execution/lesson/`——模块名保持扁平，调用方把系列目录一起挂进
    `sys.path`（路径常量在 `paths.py`：`WSP.EXEC_CORE6000` / `WSP.EXEC_LESSON`）。
 2. 路径一律 `import paths as WSP`；文本 I/O 一律 `import textio`（不手写 `sys.stdout.reconfigure`）；
-   碰 Anki 一律 `import anki_api as AK`。已知例外（历史遗留，不要照抄）：`analysis/anki_analyze/`、
-   `oneshot/`、`tools/backup_anki.py`；以 `anki_api.py audit` 的明细为准。
+   碰 Anki 一律 `import anki_api as AK`。已知例外（历史遗留，不要照抄）：`tools/backup_anki.py`、
+   `tests/test_study_profile.py`、`common/cache_store.py`（网络缓存库，不是 Anki 收藏）；
+   以 `anki_api.py audit` 的明细为准。退场的 `oneshot/` / `anki_analyze/` 已进 `archive/legacy/`。
 3. 新入口加进 `cli.py` 的 `GROUPS` 映射，只加映射。
 4. 不另造第二份实现：机械判断（结构、逐字、ruby、查重、回读）走既有 `check_*` / `ruby_engine`；
    汉字/假名正则、词汇写法变体等只在 `common/` 留一份。
@@ -57,13 +59,15 @@
 ## 3. 改完自检
 
 ```powershell
-& $PY code\common\anki_api.py audit          # 必须 0 阻塞（已知例外见 §2）
-& $PY code\common\textio.py audit --strict   # 必须 0
-& $PY code\tests\test_llm_out.py             # 换文件名就是另一组
+& $PY code\cli.py selfcheck                  # 全量：39 个 Python + 4 个 .mjs + 三件自审 + 语法门禁
+& $PY code\cli.py selfcheck --quick          # 只跑 Python 测试 + 三件自审
+& $PY code\common\anki_api.py audit          # 单独看：必须 0 阻塞（已知例外见 §2）
+& $PY code\common\textio.py audit --strict   # 单独看：必须 0
+& $PY code\tests\test_llm_out.py             # 单跑一个文件
 ```
 
-动过 `common/` 或 `execution/` 就把 `code\tests\*.py` 全跑一遍（几秒，全离线）；缺第三方依赖
-的测试按 ImportError 判定，不算回归。只改文档不用跑。新增 `docs/*.md` 要在头部写
+动过 `common/` 或 `execution/` 就跑 `selfcheck`（全离线、约 15 秒）；缺第三方依赖
+的测试按 ImportError 记为 SKIP，不算回归。只改文档不用跑。新增 `docs/*.md` 要在头部写
 「状态：active ｜ 最后核实：YYYY-MM-DD」（`doctor` 会查）。
 
 ## 4. 细节在哪

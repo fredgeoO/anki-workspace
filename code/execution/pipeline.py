@@ -58,6 +58,7 @@ import jp_decks as JD  # noqa: E402  牌组常量 + 标签→级别/频段（考
 import jp_text as JT  # noqa: E402  纯文本清洗与字符判定的唯一实现（issue #5：上提进 common）
 import llm_out as OUT  # noqa: E402  模型产出吸收层（类型归一 / 原始回复留证）
 import paths as WSP  # noqa: E402  工作区路径的唯一来源（见 code/common/paths.py）
+import pipeline_state as PS  # noqa: E402  每集账本（阶段进度 + 产物哈希）
 import textio  # noqa: E402  UTF-8 stdio 唯一入口（code/common/textio.py）
 import writeback as WB  # noqa: E402  写库事务：备份 + 全量回读（issue #10：write 走这里）
 
@@ -518,6 +519,12 @@ def cmd_split(a):
     manifest = BJ.split(GEN, cards, a.batches)
     print('已切分为 %d 批，共 %d 张（含 Word 重点词 %d 张）'
           % (len(manifest), len(cards), sum(1 for c in cards if c['word'].strip())))
+    try:
+        PS.record(a.tag, 'stage2_split',
+                  artifacts=[os.path.join(GEN, 'manifest.json')],
+                  note='%d 批 / %d 张' % (len(manifest), len(cards)))
+    except Exception as exc:                                  # noqa: BLE001
+        print('⚠ 状态账本写入失败（不影响主流程）：%s' % exc)
     if not a.print_prompts:
         print('下一步：python pipeline.py gen     # 由本地模型逐批生成（不花云端 token）')
         return

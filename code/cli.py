@@ -9,6 +9,7 @@
 
     python code/cli.py doctor                       # Anki 开着时跑全套
     python code/cli.py doctor --skip-anki           # 离线（跳过需要 Anki 的检查）
+    python code/cli.py selfcheck                    # 全量测试 + 自审，一条命令收口
     python code/cli.py doctor --tag "动画::<作品名>::<季>::第NN集"   # 并入技能 preflight
 
 日常与每集流水线::
@@ -86,6 +87,7 @@ GROUPS = {
     'daily':     os.path.join(EXEC, 'today_new.py'),
     'pipeline':  os.path.join(EXEC, 'pipeline.py'),
     'cards':     os.path.join(EXEC, 'cards.py'),
+    'derived':   os.path.join(WSP.TOOLS, 'check_derived.py'),
     'note-regen': os.path.join(EXEC, 'note_regen.py'),
     'sentence-edit': os.path.join(EXEC, 'sentence_edit.py'),
     'activate':  os.path.join(EXEC, 'activate.py'),
@@ -98,6 +100,9 @@ GROUPS = {
     'jisho':     os.path.join(WSP.TOOLS, 'jisho_example.py'),
     'immersion': os.path.join(EXEC, 'immersionkit.py'),
     'doctor':    os.path.join(WSP.TOOLS, 'doctor.py'),
+    'selfcheck': os.path.join(WSP.TOOLS, 'selfcheck.py'),
+    'state':     os.path.join(WSP.COMMON, 'pipeline_state.py'),
+    'cache':     os.path.join(WSP.TOOLS, 'cache_admin.py'),
     'temp':      os.path.join(WSP.TOOLS, 'temp_clean.py'),
     'backup':    os.path.join(WSP.TOOLS, 'backup_anki.py'),
     'tagfreq':   os.path.join(WSP.TOOLS, 'tag_freq_stop.py'),
@@ -144,9 +149,9 @@ for _k, _v in WEAK.items():
     ENTRIES[('weak', _k)] = ('script', _v)
 for _k, _v in WEAK_CHAIN.items():
     ENTRIES[('weak', _k)] = ('chain', _v)
+# 只保留 `vocab reorder-jiten` 这一条历史入口；顶层 `jiten` / `reorder-jiten`
+# 两个别名从未进文档，2026-12-05 摘除，减少已退场命令的暴露面。
 ENTRIES[('vocab', 'reorder-jiten')] = ('preset', 'vocab reorder-jiten')
-ENTRIES[('jiten',)] = ('preset', 'vocab reorder-jiten')
-ENTRIES[('reorder-jiten',)] = ('preset', 'vocab reorder-jiten')
 ENTRIES[('vocab',)] = ('group', 'vocab')
 ENTRIES[('weak',)] = ('group', 'weak')
 
@@ -187,9 +192,12 @@ def _run(script, args, label=None):
         print('❌ 找不到脚本：%s' % script)
         return 2
     cmd = [sys.executable, script] + [str(x) for x in args]
+    # `--json` 时箭头走 stderr：stdout 只留机器可读的 JSON（面板/脚本直接 json.loads）。
+    stream = sys.stderr if '--json' in args else sys.stdout
     print('→ %s%s' % (label or os.path.relpath(script, WSP.ROOT),
-                      (' ' + ' '.join(str(x) for x in args)) if args else ''))
-    sys.stdout.flush()      # 输出被重定向/管道时是块缓冲：先冲刷，否则这行会跑到子进程输出后面
+                      (' ' + ' '.join(str(x) for x in args)) if args else ''),
+          file=stream)
+    (stream if stream is sys.stderr else sys.stdout).flush()
     proc = textio.run(cmd, stdout=None, stderr=None)
     return proc.returncode
 
@@ -283,6 +291,7 @@ def cmd_jiten(rest):
     a = ap.parse_args(rest)
 
     print('=' * 88)
+    print('⚠ 新卡位置现由 Anki 插件 jiten_reorder 负责；本链只作历史回退 / 批量重排。')
     print('Jiten 全局词频序重排 ｜ 模式：%s' % ('★ 真写库' if a.commit else '演练（不写库）'))
     print('  词表：%s' % os.path.relpath(JITEN_WORDS, WSP.ROOT))
     print('  计划：%s' % os.path.relpath(JITEN_PLAN, WSP.ROOT))
@@ -342,10 +351,13 @@ def _print_help():
     print('anki-workspace 统一入口 —— python code/cli.py <组> <子命令> [参数...]')
     print()
     print('  doctor    开工体检（强制门禁）      doctor --skip-anki / --tag "动画::…"')
+    print('  selfcheck 一键自检（测试+审计）      --quick / --only tests / --json')
     print('  episode   ★ 每集主线驱动（阶段 2-5） --tag "动画::…" --input-tag 待标记')
     print('  daily     每日讲义（tag 今天学习生词）  stats | models | plan | check | gen | merge | prompt')
-    print('  pipeline  阶段 0-2                  prepare | triage | apply | split | verify | write')
+    print('  pipeline  阶段 0-2                  prepare | triage | apply | split | verify | write | status')
+    print('  state     每集账本（进度+哈希）      status | record | gate')
     print('  cards     按张生成 AINote+HTML      gen | write（默认演练，--commit 真写）')
+    print('  derived   来源卡↔生词卡级联校验      check [--fix --commit]')
     print('  activate  全局重排 / 历史回退      plan | apply | revert')
     print('  mine      阶段 4（素材生词）        scan | split | verify | write')
     print('  proper    专有名词收集（3-专有词汇）model | scan | gen | write | audio | add')
@@ -358,6 +370,7 @@ def _print_help():
     print('  weak      弱项五件套                %s | %s'
           % (' | '.join(WEAK), ' | '.join(WEAK_CHAIN)))
     print('  r         ankiR（R 包）分析报告      list | summary | report | health | weak | call | plot')
+    print('  cache     网络缓存（SQLite）       stats | migrate | prune | vacuum')
     print('  temp      一次性文件区（唯一）      list | clean | path')
     print('  tagfreq   按 Jiten 名次打词频分档标签 --stop 12000 --ceiling 24000（默认演练）')
     print('  backup    备份到 G: 盘              --dest <路径>')
@@ -370,7 +383,8 @@ def _print_help():
 def cmd_list(check=False):
     print('组 → 脚本（存在性检查）')
     print('-' * 88)
-    rows = list(GROUPS.items()) + [('vocab:' + k, v) for k, v in VOCAB.items()]
+    rows = list(GROUPS.items()) + [('pipeline:status', GROUPS['state'])]
+    rows += [('vocab:' + k, v) for k, v in VOCAB.items()]
     rows += [('weak:' + k, v) for k, v in WEAK.items()]
     for k, v in WEAK_CHAIN.items():
         for s in v:
@@ -407,6 +421,11 @@ def main(argv=None):
 
     if group == 'list':
         return cmd_list(check='--check' in rest)
+
+    # 别名：`pipeline status` 直接看每集账本（pipeline.py 本身没有 status 子命令）。
+    # 不能走 ENTRIES 的 script 分支：那个分支会把子命令当已消费，账本 CLI 反而收不到 `status`。
+    if group == 'pipeline' and rest and rest[0] == 'status':
+        return _run(GROUPS['state'], rest)
 
     entry, rest = resolve(argv)
     if entry is None:

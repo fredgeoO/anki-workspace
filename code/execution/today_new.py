@@ -1575,7 +1575,7 @@ def cmd_check(args):
     _dinfo, rep, _computed = ensure_dict(args, manifest)
     if not rep or not rep.get('available'):
         print('词典不可用：%s' % ((rep or {}).get('reason') or '原因不明'), file=sys.stderr)
-        print('装/建库：& $PY code\\oneshot\\install_workspace_wheels.py jmdictpy '
+        print('装/建库：& $PY archive\\legacy\\oneshot\\install_workspace_wheels.py jmdictpy '
               '→ & $PY .dsh\\skills\\jmdict-lookup\\scripts\\jmdict.py build', file=sys.stderr)
         return 3
     attach_dict(manifest, rep)

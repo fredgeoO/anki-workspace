@@ -111,13 +111,13 @@ $PY code/execution/core6000/core6000_example.py status
 ### 3.2 典型会话（用户点名的场景）
 
 ```powershell
-# 用户：「这几个词我老记不住，给我各加一句例句」—— 直接点名
-& $PY "$EXE\core6000_example.py" gen   --words "徹夜,適当,残り"
-& $PY "$EXE\core6000_example.py" tts   --words "徹夜,適当,残り"
-& $PY "$EXE\core6000_example.py" apply --words "徹夜,適当,残り" --commit   # 真写（写前自动备份、写后回读）
+# 用户：「这几个词我老记不住，给我各加一句例句」—— 直接点名（入口统一 cli.py，见 deprecated §17）
+& $PY "$WS\code\cli.py" core6000 gen   --words "徹夜,適当,残り"
+& $PY "$WS\code\cli.py" core6000 tts   --words "徹夜,適当,残り"
+& $PY "$WS\code\cli.py" core6000 apply --words "徹夜,適当,残り" --commit   # 真写（写前自动备份、写后回读）
 
 # 用户：「今天答得不好的那些词，挑记不住的补一句」
-& $PY "$EXE\core6000_example.py" gen --from-weak --days 3 --rating again
+& $PY "$WS\code\cli.py" core6000 gen --from-weak --days 3 --rating again
 ```
 
 ### 3.3 实现口径（以本节为准）

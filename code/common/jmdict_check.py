@@ -269,8 +269,8 @@ class Lookup:
                 sys.path.append(PYLIBS)
             from jmdictpy import JMDict  # noqa: F401
         except ImportError:
-            self.reason = ('jmdictpy 未安装（& $PY code\\oneshot\\install_workspace_wheels.py '
-                           'jmdictpy）')
+            self.reason = ('jmdictpy 未安装（& $PY archive\\legacy\\oneshot\\'
+                           'install_workspace_wheels.py jmdictpy）')
             return
         if not os.path.isfile(self.path):
             self.reason = '词典库不存在（%s）；先跑 jmdict-lookup 的 build' % self.path

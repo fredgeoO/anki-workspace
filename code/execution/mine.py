@@ -71,6 +71,7 @@ import batchjob as BJ      # noqa: E402  批处理清单层（split / 断点续�
 import paths as WSP        # noqa: E402  工作区路径的唯一来源
 import jp_text as JT        # noqa: E402  纯文本清洗与字符判定（common；issue #5）
 import pipeline as P       # noqa: E402  只借流程件（build_grammar / rebuild_known_index / fit_groups）
+import pipeline_state as PS  # noqa: E402  每集账本（阶段进度 + 产物哈希）
 import check_mine as CM    # noqa: E402  生词条目的**唯一**规则实现（子代理自检也用它）
 import llm_out as OUT      # noqa: E402  模型产出吸收层（类型归一 / 原始回复留证）
 import textio  # noqa: E402  UTF-8 stdio 唯一入口（code/common/textio.py）
@@ -546,6 +547,12 @@ def cmd_scan(a):
             f.write('| %d | `%s` | %s | %d | %d | %s | %s |\n'
                     % (i, e['word'], e['scripts'], e['count'], e['len'],
                        '/'.join(e['tags']) or '-', ex[:44]))
+    try:
+        PS.record(a.tag or '素材生词::未指定', 'stage4_scan',
+                  artifacts=[CAND, REPORT],
+                  note='%d 个候选' % len(cands))
+    except Exception as exc:                                  # noqa: BLE001
+        print('⚠ 状态账本写入失败（不影响主流程）：%s' % exc)
     print()
     print('候选样例（前 40）：')
     for e in cands[:40]:

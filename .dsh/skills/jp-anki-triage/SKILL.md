@@ -59,4 +59,4 @@ $EXE = "$WS\code\execution"
 
 ---
 
-**本技能只做清理。** 生成（阶段 2）→ `jp-anki-generate`；激活（阶段 3）→ `jp-anki-activate`；挖生词（阶段 4）→ `jp-anki-mine`；配音（阶段 5）→ `jp-anki-audio`。
+**本技能只做清理。** 生成（阶段 2）→ `jp-anki-generate`；（阶段 3「激活」已退场：新卡位置由 Anki 插件 jiten_reorder 负责）；挖生词（阶段 4）→ `jp-anki-mine`；配音（阶段 5）→ `jp-anki-audio`。

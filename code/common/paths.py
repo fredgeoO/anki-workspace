@@ -9,8 +9,7 @@
                      └ lesson/    每日讲义系列（整形 / 判定 / 渲染，issue #12）
     code/tools       工具区：可复用能力（edge-TTS、音频自检、回归测试）
     code/analysis    分析区：学习水平诊断、报告、学习量规划
-    code/oneshot     单次执行区：跑一次就拿结果的脚本
-    code/analysis/anki_analyze  离线诊断工具岛（自带词表与文本）
+    archive/legacy   已退场的孤岛（oneshot / anki_analyze），只作历史参考
     temp/            **唯一**的一次性文件区：临时脚本、dump、日志、实验产出；
                      一件事做完用 ``python code/cli.py temp clean`` 一次清空
     docs/            手册、子代理规范、报告（docs/reports）
@@ -48,7 +47,6 @@ EXEC_LESSON = os.path.join(EXECUTION, 'lesson')       # lesson_*（每日讲义�
 TOOLS = os.path.join(CODE, 'tools')
 ANALYSIS = os.path.join(CODE, 'analysis')
 PLANNING = os.path.join(ANALYSIS, 'planning')
-ONESHOT = os.path.join(CODE, 'oneshot')
 
 # ---- 数据区 ---------------------------------------------------------------
 SNAPSHOTS = os.path.join(DATA, 'snapshots')

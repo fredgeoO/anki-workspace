@@ -1,6 +1,6 @@
 # 实现与内部机制（implementation）
 
-> 状态：active ｜ 最后核实：2026-11-09
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是什么**：从根 [README](../README.md) 迁出的实现细节——数据流、流水线各阶段、选词打分、
 覆盖率口径、测试矩阵、仓库边界。README 只留使用者要的「怎么用」，想知道「它到底怎么算、产物落在哪、
@@ -99,6 +99,10 @@ S = ln(1+次数) + 0.30·ln(1+集数) + 0.30·ln(30000/JAR)
 多约 20 秒（实测 27,206 张卡 / 约 56 MB 本机流量 / 0 次磁盘写入）；全量 `cardsInfo` 因为
 带渲染 HTML 要 47 秒 / 913 MB，所以只按命中的卡取。
 
+> **增量同步（未做，下一步）**：`notesInfo` 的 `mod` 时间戳 + `findNotes` 的 `edited:` 检索
+> 理论上能把 20 秒压到几秒，但「没同步到 = 判成没学过」会直接算错今日名单；在没有把
+> `edited:` 语义、删除笔记、跨设备 mod 漂移都验证清楚之前，宁可保留全量读取。
+
 **「这个词库里有没有」的写法口径**（issue #10 B1，2026-11-03）：`today-new` /
 `subtitle-tag` 用的 `VocabIndex` 与 mine 的收录判据共用 `jp_text.vocab_shape_variants`
 ——含汉字词的活用词干（`調べる→調べ`）与平假名↔片假名互转（卡上 `せりふ` 现在认得字幕里的
@@ -169,10 +173,13 @@ tab 底部的每季生词区。
 
 ## 5. 测试矩阵
 
-`code/tests/` 现 27 个回归测试都是**独立脚本、纯离线**（不连网、不碰 Anki 写接口），秒级返回。跑法：
+`code/tests/` 现 39 个回归测试都是**独立脚本、纯离线**（不连网、不碰 Anki 写接口），秒级返回。
+一条命令全跑并汇总（含插件 4 个 `.mjs`、三件自审、语法警告门禁）：
 
 ```powershell
-& $PY "$WS\code\tests\test_llm_out.py"     # 换一个文件名就是另一组
+& $PY "$WS\code\cli.py" selfcheck           # 全量；退出码 0 = 通过
+& $PY "$WS\code\cli.py" selfcheck --quick   # 只跑 Python 测试 + 三件自审
+& $PY "$WS\code\tests\test_llm_out.py"      # 单跑一个文件
 ```
 
 | 测试 | 挡什么 |
@@ -193,6 +200,8 @@ tab 底部的每季生词区。
 | `test_lesson_render.py` | 每日讲义口径：词形/读音、词性校正、同词合并、接续脏数据、计数自洽、讲解机械错 |
 | `test_lesson_dict.py` | 每日讲义的 JMdict 纠错：读音不在词典读音表、词性冲突、他动/自动、词典不可用降级、渲染校正 |
 | `test_writeback.py` | 写库事务：演练不写、提交备份、回读失败上报、分块/quiet、调度接口不出现 |
+| `test_cache_store.py` | 网络缓存 SQLite：put/get 压缩往返、旧 JSON 迁移（坏文件跳过/成功才删）、purge 只删 DB 已有 key、prune 默认演练 |
+| `test_pipeline_state.py` | 每集账本：阶段/产物哈希往返、产物改动或删除后 `gate` 报错、目录按内容聚合、slug 安全 |
 | `test_batchjob.py` | 批处理清单：分批/manifest、同源跳过、`--force`、failed 形状与清理 |
 | `test_pipeline_write.py` | `pipeline.py write` 的写库路径：每一张都被回读（不是抽查 3 张）、回读不一致非零退出、AnkiConnect 回 error 记进 bad、空产出不送去写、已有内容默认拒绝覆盖（2026-11-03 issue #10：write 收进 `writeback.write_fields`） |
 | `test_batchjob_patch.py` | 收尾层三份实现（mine/pipeline/proper）的共同契约：批号相同但输入已换必须判不同源、missing 告警点名、并回落盘逐字节（dump_json / dump_crlf）、merge-fix 的解析→校验→并回（2026-11-02 issue #3 收敛前的漂移钉死） |
@@ -201,12 +210,13 @@ tab 底部的每季生词区。
 | `test_cli_entries.py` | cli 入口表存在性、`list --check`、`resolve` 路径 |
 | `test_study_profile.py` | 学习分析去重/窗口/成熟度/缺失字段/报告生成（临时 SQLite，纯离线） |
 | `test_ruby_wrap.py` | `<ruby>` 构造唯一：wrap / to_ruby / ruby_word / ruby_text |
+| `test_check_derived.py` | 来源例句卡 ↔ 素材生词卡的 `Sentence HTML` 级联判定：同句多来源、单一版本可修、多版本只报告、来源缺失不误报 |
 | `test_core6000_text.py` | core6000 ② 的纯渲染：词性中文化、注音、词表目标行/去重，且只实现一份 |
 | `test_import_guard.py` | execution 跨脚本借用的白名单（issue #5）：白名单外新增即失败；汉字/假名正则不许再造第二份。issue #12 后按**相对 `code/execution/` 的路径**扫子夹（`core6000/…`、`lesson/…`），同族配对的键也跟着改 |
 | `test_anki_api_cli.py` | `anki_api.py` 的只读 CLI：`find` 的 id 走 stdout／条数走 stderr、`--json`、`--limit` 透传；`notes` 的 `--ids`/`--fields`/`--cards`/`--json` 分支、缺失 noteId 报 stderr、无参数退出 2；源码级只读保证（不出现写接口） |
 
 跑完会在 `temp/test_*` 留下产物，属于正常（`temp/` 就是一次性文件区）。动过 `common/` 或
-`execution/` 就把 `code\tests\*.py` 全跑一遍（以目录实际数量为准，现 27 个），与本环境无关的
+`execution/` 就把 `code\tests\*.py` 全跑一遍（以目录实际数量为准，现 39 个），与本环境无关的
 都应 0 才算完；缺依赖的那几个（`sudachipy` / `requests` / `jmdictpy` / 全局技能 local-llm）
 按各自的 ImportError 判定，不算回归。只改文档不用跑。
 

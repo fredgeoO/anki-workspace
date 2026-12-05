@@ -170,4 +170,4 @@ deck:"0-日本语学习::0-词汇::0-素材生词"       note:"Japanese Vocabula
 
 ---
 
-**本技能只做每日讲义。** 选词打标签 → `jp-anki-today-new`；弱项分析 → `jp-anki-daily-weak`；核心6000 补例句 → `jp-anki-core6000-example`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-activate` / `jp-anki-mine` / `jp-anki-audio`。
+**本技能只做每日讲义。** 选词打标签 → `jp-anki-today-new`；弱项分析 → `jp-anki-daily-weak`；核心6000 补例句 → `jp-anki-core6000-example`；每集素材流水线 → `jp-anki-triage` / `jp-anki-generate` / `jp-anki-mine` / `jp-anki-audio`（阶段 3「激活」已退场，新卡位置由 Anki 插件 jiten_reorder 负责）。

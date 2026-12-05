@@ -1,6 +1,6 @@
 # docs/ —— 文档索引与阅读预算
 
-> 状态：active ｜ 最后核实：2026-11-10
+> 状态：active ｜ 最后核实：2026-12-05
 
 **这是什么**：工作区所有手册、设计与历史的入口。**先在这里定位，再单点打开**：`grep` 找关键词，
 `read` 带 `offset/limit` 只读那一节，不要整篇吞。历史与已退场机制只记 [deprecated.md](deprecated.md)。
@@ -14,7 +14,9 @@
 | 牌组树、笔记类型、字段名、标签口径 | [anki-library.md](anki-library.md) | 小 |
 | 数据流 / 流水线阶段 / 选词打分 / 覆盖率口径 / 测试矩阵 | [implementation.md](implementation.md) | 17 KB |
 | 架构约定、代码分区、doctor 口径、环境坑 | [architecture.md](architecture.md) §1–3、§6 | 39 KB，按节 |
-| 每集流水线的判据与命令 | [pipeline-guide.md](pipeline-guide.md) §0.4、§2 | 55 KB，按节 |
+| 每集流水线的判据与命令 / 账本 | [pipeline-guide.md](pipeline-guide.md) §0.4、§2；`cli.py pipeline status` | 55 KB，按节 |
+| 一键跑全部测试与自审 | [../code/README.md](../code/README.md) §3；`cli.py selfcheck --help` | 小 |
+| 网络缓存治理 / 每集账本 | [architecture.md](architecture.md) §8–9 | 小 |
 | 备份 / 恢复（唯一权威） | [backup-sop.md](backup-sop.md) | 18 KB |
 | 排障顺序、踩坑与事故复盘 | [troubleshooting/README.md](troubleshooting/README.md) | 小，再进各篇 |
 | 某功能怎么用 | `today_new-使用说明.md`、`core6000-example-使用说明.md`、`proper-noun-使用说明.md`、`immersionkit-使用说明.md`、`ainote-enrich-使用说明.md`、`jiten-reorder-使用说明.md` | 5–24 KB |

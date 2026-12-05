@@ -59,7 +59,7 @@
 **一律以 [`code/execution/card_rules.md`](../code/execution/card_rules.md) 为准**，本文不再复述。
 
 历史残渣的只读审计入口（不是生成规则）：早期批次出过 `$\rightarrow$` 的 `\r`、`$\text{…}$` 的 `\t`
-被转义吃掉的残骸，已批量清理；体检 `code/oneshot/verify_no_residue.py`（只读），
+被转义吃掉的残骸，已批量清理；体检 `archive/legacy/oneshot/verify_no_residue.py`（只读），
 修复 `fix_bad_arrow.py` / `fix_text_wrap.py`（默认演练，`--commit` 才写库）。
 
 ## 4. 生成方式（固定的是方法，不是流程）

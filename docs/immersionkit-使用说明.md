@@ -105,7 +105,7 @@ $WS = "<工作区根>"
 用于给例句牌组补「已经在学的词」的对白例句，练听力用。这类词**本来就有词汇卡**，
 所以写库时应当配 `--to example`，不要再生成素材生词卡。
 
-> 词表怎么来：`code/oneshot/immersion_jiten_wordlist.py` 从
+> 词表怎么来：`archive/legacy/oneshot/immersion_jiten_wordlist.py` 从
 > `data/freq/jiten_freq_Anime.csv` 取 `Rank ≤ --max-rank` 的条目，套上面同一套口径，
 > 再剔三类噪声（句片段/带标点/超长、纯语法胶水、假名写法但正字已收），
 > 输出 `words.txt` + `candidates*.tsv` + `docs/reports/ImmersionKit词表-*.md`。
@@ -229,10 +229,10 @@ $WS = "<工作区根>"
 ### 修 `AINote` 结构（`immersion_fix_ainote.py`）
 
 ```powershell
-& $PY "$WS\code\oneshot\immersion_fix_ainote.py" --deck example            # 演练（默认不写库）
-& $PY "$WS\code\oneshot\immersion_fix_ainote.py" --deck mined --commit
+& $PY "$WS\archive\legacy\oneshot\immersion_fix_ainote.py" --deck example            # 演练（默认不写库）
+& $PY "$WS\archive\legacy\oneshot\immersion_fix_ainote.py" --deck mined --commit
 # 只修某一批：吃「model<TAB>noteId<TAB>问题」清单，避免被同牌组里修不了的旧账拦住
-& $PY "$WS\code\oneshot\immersion_fix_ainote.py" --deck mined --nids <清单文件> --commit --allow-partial
+& $PY "$WS\archive\legacy\oneshot\immersion_fix_ainote.py" --deck mined --nids <清单文件> --commit --allow-partial
 ```
 
 默认策略是**原子**的：同一个牌组里只要有一张修不了，就一张都不写（避免半修）。跑大批时用 `--nids`
@@ -292,17 +292,17 @@ $WS = "<工作区根>"
 ### 分批跑（词多的时候）
 
 `fetch` **中途不落盘**，只在整轮跑完后写一次计划 —— 上千个词要跑小时级，断了全丢。
-所以大批量用 `code/oneshot/immersion_batch.py`：把词表切块（默认 150 词），
+所以大批量用 `archive/legacy/oneshot/immersion_batch.py`：把词表切块（默认 150 词），
 逐块 `fetch → gen → write --commit → verify`，进度写各自的
 `batch_progress*.json`，可断点续跑（**一批一个进度文件**，共用会让新词表误判成「已完成」）。
 
 ```powershell
 # 一句一个词表的口径；断点续跑＝重跑同一条命令（已完成的块自动跳过）
-& $PY code\oneshot\immersion_batch.py                                    # 默认 words.txt，写两个牌组
-& $PY code\oneshot\immersion_batch.py --words-file data\immersion\words_known.txt `
+& $PY archive\legacy\oneshot\immersion_batch.py                                    # 默认 words.txt，写两个牌组
+& $PY archive\legacy\oneshot\immersion_batch.py --words-file data\immersion\words_known.txt `
       --keep-known --to example --progress data\immersion\batch_progress_known.json
 # 生产跑法：--pipeline（第 N+1 块 fetch 与第 N 块 gen/write 并行）
-& $PY code\oneshot\immersion_batch.py --words-file <词表> `
+& $PY archive\legacy\oneshot\immersion_batch.py --words-file <词表> `
       --pipeline --gen-workers 2 --progress data\immersion\batch_progress_<名>.json
 ```
 
@@ -312,7 +312,7 @@ $WS = "<工作区根>"
   新素材卡的位置由 Anki 插件 `jiten_reorder` 在 Anki 进程内按 `JitenAnimeRank` 排
   （见 [ADR](decisions/2026-10-jitenanimerank仅作注解.md)）。
 
-`code/oneshot/immersion_phase_b.py` 是守护进程：盯着 A 阶段的进度文件，A 跑完自动接 B。
+`archive/legacy/oneshot/immersion_phase_b.py` 是守护进程：盯着 A 阶段的进度文件，A 跑完自动接 B。
 
 > ⚠ **两个批次不能同时跑**：`fetch`/`gen`/`write` 靠 `data\immersion\latest.json` 串起来，
 > 并发会互相踩计划文件。要串行（守护进程就是干这个的）。

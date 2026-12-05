@@ -50,7 +50,7 @@ PREFLIGHT = os.path.join(WSP.ROOT, '.dsh', 'skills', 'jp-anki-pipeline',
 SNAP_MANIFEST = os.path.join(WSP.SNAPSHOTS, 'README.json')
 PYLIBS_LOCK = os.path.join(WSP.DATA, 'pylibs.lock.json')
 
-# 活跃区 = 经常跑的链路 + 技能/文档；archive / oneshot / data/evidence 是历史，不在扫描范围
+# 活跃区 = 经常跑的链路 + 技能/文档；archive / data/evidence 是历史，不在扫描范围
 DEPRECATED_PATTERNS = (
     (r'(?<![A-Za-z0-9_])POOL_TAG\b',
      '准入标签常量又出现了（2026-10-06 退场，2026-10-10 已从代码摘除）'),
@@ -65,7 +65,7 @@ DEPRECATED_SCAN = (
     os.path.join(WSP.CODE, 'tools'),
     os.path.join(WSP.ROOT, '.dsh', 'skills'),
 )
-DEPRECATED_EXCLUDE = ('__pycache__', 'oneshot', 'anki_analyze')
+DEPRECATED_EXCLUDE = ('__pycache__',)
 SKIP_WALK = {'__pycache__', '.git', 'node_modules', '.venv', 'archive',
              'pylibs', 'textio_migration_backup'}
 # 只扫「给当前指令」的文件：docs/reports（日期化报告）与 docs/plans（历史立项记录）
@@ -137,7 +137,7 @@ def check_anki(report, skip, show_all):
 # ── 2. Anki 访问点自审 ─────────────────────────────────────────────────────
 def check_anki_audit(report, show_all):
     rc, out = _run_py(ANKI_API, ['audit'] + (['--all'] if show_all else []), timeout=120)
-    # pending（第二期待办：analysis / oneshot）是**已知例外**，这里不卡
+    # pending（第二期待办：analysis / core6000-analysis）是**已知例外**，这里不卡
     n_pending = 0
     for ln in out.splitlines():
         m = re.search(r'第二期待办.*?：(\d+)', ln)
@@ -378,7 +378,8 @@ def check_env(report, show_all):
         n = len(os.listdir(pylibs))
         info.append('data/pylibs：%d 个条目' % n)
     else:
-        report.warn('data/pylibs 不存在', ['装库：code/oneshot/install_workspace_wheels.py'])
+        report.warn('data/pylibs 不存在',
+                    ['装库：archive/legacy/oneshot/install_workspace_wheels.py'])
     if os.path.isfile(PYLIBS_LOCK):
         try:
             lock = json.load(open(PYLIBS_LOCK, encoding='utf-8'))
@@ -388,7 +389,7 @@ def check_env(report, show_all):
             report.warn('data/pylibs.lock.json 读不了', [str(exc)])
     else:
         report.warn('还没有 data/pylibs.lock.json（依赖版本未锁定）',
-                    ['重跑 code/oneshot/install_workspace_wheels.py 会生成'])
+                    ['重跑 archive/legacy/oneshot/install_workspace_wheels.py 会生成'])
     report.ok('环境检查完成')
     if show_all:
         print('[8] 环境与依赖')
@@ -398,9 +399,9 @@ def check_env(report, show_all):
 
 # ── 9. 工作区卫生 ─────────────────────────────────────────────────────────
 # 根目录只允许这些条目：一次性文件不许散在工作区里（2026-10-20 立）。
-ROOT_ALLOWED = {'README.md', 'AGENTS.md', 'code', 'data', 'docs', 'output', 'subtitles',
-                'archive', 'core6000-analysis', 'temp', '.dsh', '.git',
-                '.gitignore', '.gitattributes'}
+ROOT_ALLOWED = {'README.md', 'AGENTS.md', 'pyproject.toml', 'code', 'data', 'docs',
+                'output', 'subtitles', 'archive', 'core6000-analysis', 'temp',
+                '.dsh', '.git', '.gitignore', '.gitattributes'}
 
 
 def check_hygiene(report, show_all):

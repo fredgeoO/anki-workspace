@@ -1094,9 +1094,9 @@ def start_of_window_ms(days, now=None):
 AUDIT_BLOCKING = ('code/common', 'code/execution', 'code/tools',
                   os.path.join('code', 'analysis', 'today_weak.py'),
                   '.dsh/skills')
-AUDIT_PENDING = ('code/analysis', 'code/oneshot', 'core6000-analysis')
-AUDIT_ALLOW = (os.path.join('code', 'analysis', 'anki_analyze'), 'archive',
-               'data', '.tmp', 'temp', '.git', '__pycache__', 'node_modules')
+AUDIT_PENDING = ('code/analysis', 'core6000-analysis')
+# archive/ 是退场孤岛的归宿（oneshot / anki_analyze），按定义不再扫。
+AUDIT_ALLOW = ('archive', 'data', '.tmp', 'temp', '.git', '__pycache__', 'node_modules')
 # 文件级例外（AUDIT_ALLOW 只剪目录，这里按相对路径放行单个文件）。
 #   backup_anki.py：备份按 SOP 必须在 **Anki 完全关闭**时跑，那时 AnkiConnect 根本不可用 ——
 #   它必须 ①直连 127.0.0.1:8765 探一下"Anki 还开着吗"（开着就拒做收藏库副本），
@@ -1104,9 +1104,12 @@ AUDIT_ALLOW = (os.path.join('code', 'analysis', 'anki_analyze'), 'archive',
 #   两件事都不能也不该走 anki_api（那是给 live Anki 用的）。2026-10-10 登记。
 #   test_study_profile.py：**只建临时空库**当测试夹具（不连 live Anki、不碰真收藏），
 #   用 sqlite3 造最小 schema 后交给 AK.Snapshot 只读打开。2026-11-22 登记。
+#   cache_store.py：**网络响应缓存**的 SQLite 库，不是 Anki 收藏；与 Anki 无关。
+#   2026-12-05 登记（ImmersionKit 17,988 个 JSON → 一个 SQLite，见该脚本 docstring）。
 AUDIT_ALLOW_FILES = (
     os.path.join('code', 'tools', 'backup_anki.py'),
     os.path.join('code', 'tests', 'test_study_profile.py'),
+    os.path.join('code', 'common', 'cache_store.py'),
 )
 # 自己写 AnkiConnect 客户端的函数名（历史上出现的那些）
 CLIENT_FUNC_NAMES = ('anki', 'invoke', 'ac')
@@ -1426,7 +1429,7 @@ def cmd_audit(args):
     print('阻塞项（常跑链路里残留的重复客户端）：%d' % len(blocking))
     for rel, hits in blocking:
         print('  ✗ %s  ← %s' % (rel, '、'.join(hits)))
-    print('第二期待办（analysis / oneshot / core6000-analysis）：%d' % len(pending))
+    print('第二期待办（analysis / core6000-analysis）：%d' % len(pending))
     if args.all:
         for rel, hits in pending:
             print('  · %s  ← %s' % (rel, '、'.join(hits)))
